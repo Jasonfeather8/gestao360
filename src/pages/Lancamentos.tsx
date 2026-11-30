@@ -51,7 +51,7 @@ import LancamentoActionMenu from '../components/Lancamentos/LancamentoActionMenu
 import FinanceiroStatusFilter from '../components/Lancamentos/FinanceiroStatusFilter';
 import ReciboModal from '../components/Lancamentos/ReciboModal';
 import AvrMassaModal from '../components/Lancamentos/AvrMassaModal';
-import { idsContasDoPerfil, podeVerSaldos, SEM_CONTA_LIBERADA } from '../config/permissions';
+import { idsContasDoPerfil, podeUsarAVR, podeVerSaldos, SEM_CONTA_LIBERADA } from '../config/permissions';
 import { ordenarCronologicamente } from '../services/extrato/ordemCronologica';
 
 type LancamentoExibido = LancamentoFinanceiro & { transferenciaEspelhoIds?: string[] };
@@ -106,6 +106,8 @@ export default function Lancamentos({
   // liberado para Master e Gerente. O estorno continua sendo ação do Financeiro,
   // exclusiva do Master.
   const podeExcluirTitulo = role === 'master' || role === 'gerente';
+  // O AVR em massa segue a mesma regra do AVR individual: Master e Gerente.
+  const podeUsarAvrEmMassa = podeUsarAVR(role);
   const isFinanceiroView = !typeOverride && !titleOverride;
   const isOperationalView = !!typeOverride;
 
@@ -701,7 +703,7 @@ export default function Lancamentos({
   };
 
   const handleOpenAvrMassa = () => {
-    if (!isMaster || selectedLancamentoIdsForBatch.length === 0) return;
+    if (!podeUsarAvrEmMassa || selectedLancamentoIdsForBatch.length === 0) return;
     setIsAvrMassaOpen(true);
   };
   const handleAvrMassaAplicado = () => {
@@ -1506,10 +1508,10 @@ export default function Lancamentos({
     document.body,
   );
 
-  // Painel do AVR em massa: exclusivo do Master e alimentado pela seleção da lista
+  // Painel do AVR em massa: Master e Gerente, alimentado pela seleção da lista
   // (Financeiro, Extrato, Pagar e Receber). Fica em portal, então pode ser renderizado
   // nos dois ramos de tela sem interferir no layout.
-  const modalAvrMassa = isMaster ? (
+  const modalAvrMassa = podeUsarAvrEmMassa ? (
     <AvrMassaModal
       isOpen={isAvrMassaOpen}
       lancamentoIds={selectedLancamentoIdsForBatch}
@@ -1538,7 +1540,7 @@ export default function Lancamentos({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {isMaster && (
+            {podeUsarAvrEmMassa && (
               <Button
                 type="button"
                 data-testid="avr-massa-abrir"
@@ -1905,7 +1907,7 @@ export default function Lancamentos({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {isMaster && (
+          {podeUsarAvrEmMassa && (
             <Button
               type="button"
               data-testid="avr-massa-abrir"
