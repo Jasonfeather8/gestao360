@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "lancamentos_update_unconfirmed_or_master" ON public.lancamentos_financeiros

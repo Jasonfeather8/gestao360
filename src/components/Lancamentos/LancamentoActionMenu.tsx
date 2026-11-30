@@ -57,9 +57,12 @@ export default function LancamentoActionMenu({
       || item.status_pagamento === 'pago_parcial'
       || item.status_pagamento === 'quitação_pendente'
       || item.status_pagamento === 'bpi');
+  // No Financeiro/Extrato o AVR abre o painel de dados (não mexe em valor), então vale
+  // para Master e Gerente como nas demais telas; nas telas operacionais continua sendo o
+  // AVR de valor, que exige parcela em aberto.
   const mostrarAVR = !isTransferencia && (isOperationalView
     ? item.status_pagamento !== 'pago' && podeUsarAVR(role)
-    : role === 'master');
+    : podeUsarAVR(role));
   const mostrarExcluir = podeExcluir && !isTransferencia;
   const temAcoesDeCadastro = mostrarAVR || mostrarExcluir;
 
