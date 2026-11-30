@@ -108,6 +108,10 @@ export default function Lancamentos({
   const podeExcluirTitulo = role === 'master' || role === 'gerente';
   // O AVR em massa segue a mesma regra do AVR individual: Master e Gerente.
   const podeUsarAvrEmMassa = podeUsarAVR(role);
+  // A coluna Ações do Extrato era exclusiva do Master; o Gerente também precisa do AVR
+  // ali (o Estornar continua sendo só do Master). Master e Gerente são os únicos perfis
+  // que acessam esta tela.
+  const podeAgirNoExtrato = podeUsarAVR(role);
   const isFinanceiroView = !typeOverride && !titleOverride;
   const isOperationalView = !!typeOverride;
 
@@ -1664,7 +1668,7 @@ export default function Lancamentos({
                   {podeReordenarExtrato && (
                     <th className="py-4 px-5 text-center text-[9px] font-black uppercase tracking-widest text-neutral-400">Ordem</th>
                   )}
-                  {isMaster && (<th className="py-4 px-5 text-center text-[9px] font-black uppercase tracking-widest text-neutral-400">Ações</th>)}
+                  {podeAgirNoExtrato && (<th className="py-4 px-5 text-center text-[9px] font-black uppercase tracking-widest text-neutral-400">Ações</th>)}
                 </tr>
               </thead>
               <tbody className="text-[11px] font-bold">
@@ -1763,13 +1767,13 @@ export default function Lancamentos({
                           </div>
                         </td>
                       )}
-                      {isMaster && (
+                      {podeAgirNoExtrato && (
                         <td className="py-3 px-5 text-center" onClick={(event) => event.stopPropagation()}>
                           <div className="flex items-center justify-center">
                             <LancamentoActionMenu
                               item={item}
                               podeExcluir={false}
-                              podeEstornar={!item.transferencia_id}
+                              podeEstornar={isMaster && !item.transferencia_id}
                               isActive={activeMenuId === item.id}
                               isOperationalView={false}
                               onToggle={() => setActiveMenuId(activeMenuId === item.id ? null : item.id)}
