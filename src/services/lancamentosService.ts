@@ -719,7 +719,11 @@ export const lancamentosService = {
    parcela_config?: { quantidade: number; periodicidade: string; periodicidade_customizada_dias?: number; com_entrada: boolean },
    propagate_avr?: 'none' | 'open' | 'all',
    /** AVR de dados (Master nas telas Financeiro/Extrato): grava só as informações, sem tocar em valores. */
-   avr_somente_dados?: boolean
+   avr_somente_dados?: boolean,
+   /** Campos de informação aceitos pelo AVR de dados, inclusive pelo AVR em massa. */
+   tipo?: 'entrada' | 'saida',
+   data_vencimento?: string,
+   observacoes?: string
  }, isMaster: boolean = false): Promise<LancamentoFinanceiro> => {
     const { data: current, error: getError } = await supabase
       .from('lancamentos_financeiros')
@@ -808,9 +812,13 @@ export const lancamentosService = {
 
      // AVR de dados: o Master corrige as demais informações sem mexer em valor,
      // status, parcela ou posição do título nas telas Financeiro e Extrato.
+     // Cada campo só entra no UPDATE quando o painel informou um valor novo — é assim
+     // que o AVR em massa troca apenas o que foi preenchido e nunca apaga um campo.
      if (isAVRSomenteDados) {
+       const observacoesBase = data.observacoes ?? current.observacoes ?? '';
        const dadosPayload: any = {
          motivo_ajuste: data.motivo_ajuste || current.motivo_ajuste || null,
+         ...(data.tipo ? { tipo: data.tipo } : {}),
          ...(data.conta_bancaria_id ? { conta_bancaria_id: data.conta_bancaria_id } : {}),
          ...(data.centro_custo_id ? { centro_custo_id: data.centro_custo_id } : {}),
          ...(data.categoria_id ? { categoria_id: data.categoria_id } : {}),
@@ -818,7 +826,8 @@ export const lancamentosService = {
          ...(data.condicao ? { condicao: data.condicao } : {}),
          ...(data.data_competencia ? { data_competencia: data.data_competencia } : {}),
          ...(data.data_emissao ? { data_emissao: data.data_emissao } : {}),
-         observacoes: (current.observacoes || '') + `\n[AVR - Dados ajustados em ${timestampStr}] Motivo: ${data.motivo_ajuste || 'Não informado'}`,
+         ...(data.data_vencimento ? { data_vencimento: data.data_vencimento } : {}),
+         observacoes: `${observacoesBase}${observacoesBase ? '\n' : ''}[AVR - Dados ajustados em ${timestampStr}] Motivo: ${data.motivo_ajuste || 'Não informado'}`,
        };
        const { data: dadosAtualizados, error: dadosError } = await supabase
          .from('lancamentos_financeiros')

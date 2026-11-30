@@ -50,6 +50,7 @@ import AccountFilterCards from '../components/Lancamentos/AccountFilterCards';
 import LancamentoActionMenu from '../components/Lancamentos/LancamentoActionMenu';
 import FinanceiroStatusFilter from '../components/Lancamentos/FinanceiroStatusFilter';
 import ReciboModal from '../components/Lancamentos/ReciboModal';
+import AvrMassaModal from '../components/Lancamentos/AvrMassaModal';
 import { idsContasDoPerfil, podeVerSaldos, SEM_CONTA_LIBERADA } from '../config/permissions';
 import { ordenarCronologicamente } from '../services/extrato/ordemCronologica';
 
@@ -269,6 +270,7 @@ export default function Lancamentos({
   const hasActiveFilters = debouncedSearchTerm !== '' || docSearchTerm !== '' || dateFilterActive || approvalStatus !== 'all' || transferenciasOnly || selectionDiffersFromDefault(statusPagamento, defaultStatusPagamento) || selectionDiffersFromDefault(typeFilter, defaultTypeFilter) || authorIdFilter.length > 0 || categoryIdFilter.length > 0 || contaIdFilter.length > 0 || centroCustoIdFilter.length > 0 || condicaoFilter !== 'all' || temDescontoFilter !== 'all' || temAcrescimoFilter !== 'all' || motivoDescontoFilter !== 'all' || motivoAcrescimoFilter !== 'all';
 
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
+  const [isAvrMassaOpen, setIsAvrMassaOpen] = useState(false);
   const [selectedLogItem, setSelectedLogItem] = useState<LancamentoFinanceiro | null>(null);
 
   // `useContas` já entrega apenas as contas permitidas ao perfil. Vem antes da
@@ -296,6 +298,7 @@ export default function Lancamentos({
     data: allLancamentos = [],
     totalCount = 0,
     batchApprove,
+    baixaLancamento,
     estornarLancamento,
     estornarLancamentoDoExtrato,
     deleteLancamento,
@@ -695,6 +698,15 @@ export default function Lancamentos({
     setSelectedLancamentoIdsForBatch(aprovaveisEmLote);
     setSelectedTransferenciaAprovacao(null);
     setModalOpen('isAprovacaoModalOpen', true);
+  };
+
+  const handleOpenAvrMassa = () => {
+    if (!isMaster || selectedLancamentoIdsForBatch.length === 0) return;
+    setIsAvrMassaOpen(true);
+  };
+  const handleAvrMassaAplicado = () => {
+    setIsAvrMassaOpen(false);
+    setSelectedLancamentoIdsForBatch([]);
   };
 
   const handleOpenBaixa = (id: string) => {
@@ -1494,10 +1506,24 @@ export default function Lancamentos({
     document.body,
   );
 
+  // Painel do AVR em massa: exclusivo do Master e alimentado pela seleção da lista
+  // (Financeiro, Extrato, Pagar e Receber). Fica em portal, então pode ser renderizado
+  // nos dois ramos de tela sem interferir no layout.
+  const modalAvrMassa = isMaster ? (
+    <AvrMassaModal
+      isOpen={isAvrMassaOpen}
+      lancamentoIds={selectedLancamentoIdsForBatch}
+      aplicar={baixaLancamento}
+      onClose={() => setIsAvrMassaOpen(false)}
+      onAplicado={handleAvrMassaAplicado}
+    />
+  ) : null;
+
   // Aplica à lista do Extrato a mesma normalização cronológica usada pela Conciliação.
   if (isExtratoView) {
     return (
       <div className="lancamentos-page space-y-6 animate-fade-in" onClick={() => setActiveMenuId(null)}>
+        {modalAvrMassa}
         {abasFinanceiroExtrato}
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1512,6 +1538,18 @@ export default function Lancamentos({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            {isMaster && (
+              <Button
+                type="button"
+                data-testid="avr-massa-abrir"
+                onClick={handleOpenAvrMassa}
+                disabled={selectedLancamentoIdsForBatch.length === 0}
+                title="Aplicar AVR em massa nos títulos selecionados"
+              >
+                <Layers className="w-4 h-4" />
+                AVR em Massa ({selectedLancamentoIdsForBatch.length})
+              </Button>
+            )}
             <Button
               type="button"
               onClick={handlePrintSelected}
@@ -1843,6 +1881,7 @@ export default function Lancamentos({
 
   return (
     <div className="lancamentos-page space-y-6 animate-fade-in" onClick={() => setActiveMenuId(null)}>
+      {modalAvrMassa}
       {isFinanceiroView && abasFinanceiroExtrato}
 
       <AccountFilterCards
@@ -1866,6 +1905,18 @@ export default function Lancamentos({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {isMaster && (
+            <Button
+              type="button"
+              data-testid="avr-massa-abrir"
+              onClick={handleOpenAvrMassa}
+              disabled={selectedLancamentoIdsForBatch.length === 0}
+              title="Aplicar AVR em massa nos títulos selecionados"
+            >
+              <Layers className="w-4 h-4" />
+              AVR em Massa ({selectedLancamentoIdsForBatch.length})
+            </Button>
+          )}
           <Button
             type="button"
             onClick={handlePrintSelected}
