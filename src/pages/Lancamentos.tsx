@@ -1592,41 +1592,56 @@ export default function Lancamentos({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {podeUsarAvrEmMassa && (
-              <Button
-                type="button"
-                data-testid="avr-massa-abrir"
-                onClick={handleOpenAvrMassa}
-                disabled={selectedLancamentoIdsForBatch.length === 0}
-                title="Aplicar AVR em massa nos títulos selecionados"
+            {selectedPrintLancamentos.length > 0 && (
+              <div
+                data-testid="faixa-acoes-selecao"
+                className="flex flex-wrap items-center gap-1.5 rounded-2xl border-2 border-primary/15 bg-primary/5 px-2 py-1.5"
               >
-                <Layers className="w-4 h-4" />
-                AVR em Massa ({selectedLancamentoIdsForBatch.length})
-              </Button>
-            )}
-            {podeExcluirTitulo && (
-              <Button
-                type="button"
-                data-testid="excluir-massa-abrir"
-                onClick={() => handleOpenAcaoMassa('excluir')}
-                disabled={selecionadosParaExcluir.length === 0}
-                title="Excluir os títulos selecionados"
-              >
-                <Trash2 className="w-4 h-4" />
-                Excluir ({selecionadosParaExcluir.length})
-              </Button>
-            )}
-            {podeEstornarTitulo && (
-              <Button
-                type="button"
-                data-testid="estornar-massa-abrir"
-                onClick={() => handleOpenAcaoMassa('estornar')}
-                disabled={selecionadosParaEstornar.length === 0}
-                title="Estornar os títulos selecionados"
-              >
-                <History className="w-4 h-4" />
-                Estornar ({selecionadosParaEstornar.length})
-              </Button>
+                <span className="rounded-lg bg-white px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-primary shadow-sm">
+                  {selectedPrintLancamentos.length} selecionado{selectedPrintLancamentos.length === 1 ? '' : 's'}
+                </span>
+                {podeUsarAvrEmMassa && (
+                  <button
+                    type="button"
+                    data-testid="avr-massa-abrir"
+                    onClick={handleOpenAvrMassa}
+                    title="Aplicar AVR em massa nos títulos selecionados"
+                    className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest text-primary transition-all hover:bg-white"
+                  >
+                    <Layers className="w-4 h-4" />
+                    AVR em Massa
+                  </button>
+                )}
+                {podeEstornarTitulo && (
+                  <button
+                    type="button"
+                    data-testid="estornar-massa-abrir"
+                    onClick={() => handleOpenAcaoMassa('estornar')}
+                    disabled={selecionadosParaEstornar.length === 0}
+                    title="Estornar os títulos selecionados"
+                    className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest text-amber-700 transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <History className="w-4 h-4" />
+                    Estornar ({selecionadosParaEstornar.length})
+                  </button>
+                )}
+                {podeExcluirTitulo && (
+                  <>
+                    <span className="h-5 w-px bg-primary/15" />
+                    <button
+                      type="button"
+                      data-testid="excluir-massa-abrir"
+                      onClick={() => handleOpenAcaoMassa('excluir')}
+                      disabled={selecionadosParaExcluir.length === 0}
+                      title="Excluir os títulos selecionados"
+                      className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest text-alert-red transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      Excluir ({selecionadosParaExcluir.length})
+                    </button>
+                  </>
+                )}
+              </div>
             )}
             <Button
               type="button"
@@ -1637,11 +1652,6 @@ export default function Lancamentos({
               <Download className="w-4 h-4" />
               Gerar PDF do Filtro
             </Button>
-            {selectedPrintLancamentos.length > 0 && (
-              <span className="text-[9px] font-black uppercase tracking-widest text-neutral-400">
-                {selectedPrintLancamentos.length} selecionado{selectedPrintLancamentos.length === 1 ? '' : 's'}
-              </span>
-            )}
           </div>
         </div>
 
@@ -1984,41 +1994,56 @@ export default function Lancamentos({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          {podeUsarAvrEmMassa && (
-            <Button
-              type="button"
-              data-testid="avr-massa-abrir"
-              onClick={handleOpenAvrMassa}
-              disabled={selectedLancamentoIdsForBatch.length === 0}
-              title="Aplicar AVR em massa nos títulos selecionados"
+          {selectedPrintLancamentos.length > 0 && (
+            <div
+              data-testid="faixa-acoes-selecao"
+              className="flex flex-wrap items-center gap-1.5 rounded-2xl border-2 border-primary/15 bg-primary/5 px-2 py-1.5"
             >
-              <Layers className="w-4 h-4" />
-              AVR em Massa ({selectedLancamentoIdsForBatch.length})
-            </Button>
-          )}
-          {podeExcluirTitulo && (
-            <Button
-              type="button"
-              data-testid="excluir-massa-abrir"
-              onClick={() => handleOpenAcaoMassa('excluir')}
-              disabled={selecionadosParaExcluir.length === 0}
-              title="Excluir os títulos selecionados"
-            >
-              <Trash2 className="w-4 h-4" />
-              Excluir ({selecionadosParaExcluir.length})
-            </Button>
-          )}
-          {podeEstornarTitulo && isFinanceiroView && (
-            <Button
-              type="button"
-              data-testid="estornar-massa-abrir"
-              onClick={() => handleOpenAcaoMassa('estornar')}
-              disabled={selecionadosParaEstornar.length === 0}
-              title="Estornar os títulos selecionados"
-            >
-              <History className="w-4 h-4" />
-              Estornar ({selecionadosParaEstornar.length})
-            </Button>
+              <span className="rounded-lg bg-white px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-primary shadow-sm">
+                {selectedPrintLancamentos.length} selecionado{selectedPrintLancamentos.length === 1 ? '' : 's'}
+              </span>
+              {podeUsarAvrEmMassa && (
+                <button
+                  type="button"
+                  data-testid="avr-massa-abrir"
+                  onClick={handleOpenAvrMassa}
+                  title="Aplicar AVR em massa nos títulos selecionados"
+                  className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest text-primary transition-all hover:bg-white"
+                >
+                  <Layers className="w-4 h-4" />
+                  AVR em Massa
+                </button>
+              )}
+              {podeEstornarTitulo && isFinanceiroView && (
+                <button
+                  type="button"
+                  data-testid="estornar-massa-abrir"
+                  onClick={() => handleOpenAcaoMassa('estornar')}
+                  disabled={selecionadosParaEstornar.length === 0}
+                  title="Estornar os títulos selecionados"
+                  className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest text-amber-700 transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                >
+                  <History className="w-4 h-4" />
+                  Estornar ({selecionadosParaEstornar.length})
+                </button>
+              )}
+              {podeExcluirTitulo && (
+                <>
+                  <span className="h-5 w-px bg-primary/15" />
+                  <button
+                    type="button"
+                    data-testid="excluir-massa-abrir"
+                    onClick={() => handleOpenAcaoMassa('excluir')}
+                    disabled={selecionadosParaExcluir.length === 0}
+                    title="Excluir os títulos selecionados"
+                    className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest text-alert-red transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Excluir ({selecionadosParaExcluir.length})
+                  </button>
+                </>
+              )}
+            </div>
           )}
           <Button
             type="button"
@@ -2029,11 +2054,6 @@ export default function Lancamentos({
             <Download className="w-4 h-4" />
             Gerar PDF do Filtro
           </Button>
-          {selectedPrintLancamentos.length > 0 && (
-            <span className="text-[9px] font-black uppercase tracking-widest text-neutral-400">
-              {selectedPrintLancamentos.length} selecionado{selectedPrintLancamentos.length === 1 ? '' : 's'}
-            </span>
-          )}
 
           {isFinanceiroView && isMaster && (
             <Button
