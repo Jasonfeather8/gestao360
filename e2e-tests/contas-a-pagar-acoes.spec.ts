@@ -64,11 +64,11 @@ test("Master estorna no Financeiro um título baixado parcialmente e o saldo da 
     { timeout: 30_000 },
   ).toBe(Math.round((saldoAntes - 800) * 100) / 100);
 
-  // Contas a Pagar oferece Estornar para títulos que já foram baixados.
+  // Contas a Pagar não tem estorno: o menu ⋮ desta tela oferece AVR e Excluir.
   await row.getByTestId("lancamento-action-menu").click();
   await expect(page.getByTestId("action-avr")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("action-excluir")).toBeVisible();
-  await expect(page.getByTestId("action-estornar")).toBeVisible();
+  await expect(page.getByTestId("action-estornar")).toHaveCount(0);
 
   // O estorno de um título já baixado é feito no Financeiro, pelo Master.
   await page.goto("/lancamentos", { waitUntil: "domcontentloaded", timeout: 60_000 });

@@ -19,7 +19,7 @@ interface LancamentoActionMenuProps {
   item: LancamentoFinanceiro;
   /** Excluir o título (Master e Gerente). */
   podeExcluir: boolean;
-  /** Estornar é liberado para Master e Gerente. */
+  /** Estornar é ação do Financeiro e do Extrato, liberada para Master e Gerente. */
   podeEstornar: boolean;
   isActive: boolean;
   isOperationalView?: boolean;

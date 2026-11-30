@@ -83,7 +83,7 @@ test("Gerente recebe um título em Contas a Receber dispensando o comprovante", 
   ).toBe(Math.round((saldoAntes + 993.03) * 100) / 100);
 });
 
-test("Gerente exclui um título pelo menu de ações e não vê Estornar enquanto está em aberto", async ({ page }) => {
+test("Gerente exclui um título pelo menu de ações e não vê Estornar", async ({ page }) => {
   await openPayables(page);
   await createPayable(page, { amountDigits: "177100" });
 
@@ -91,7 +91,7 @@ test("Gerente exclui um título pelo menu de ações e não vê Estornar enquant
   await expect(row).toBeVisible({ timeout: 30_000 });
 
   await row.getByTestId("lancamento-action-menu").click();
-  // O título está em aberto; Estornar só aparece para Master e Gerente em título já baixado.
+  // Contas a Pagar oferece AVR e Excluir; Estornar é ação do Financeiro.
   await expect(page.getByTestId("action-avr")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("action-excluir")).toBeVisible();
   await expect(page.getByTestId("action-estornar")).toHaveCount(0);

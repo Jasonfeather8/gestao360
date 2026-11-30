@@ -717,7 +717,7 @@ export default function Lancamentos({
 
   const handleOpenAcaoMassa = (acao: 'excluir' | 'estornar') => {
     if (selectedLancamentoIdsForBatch.length === 0) return;
-    if (acao === 'excluir' ? !podeExcluirTitulo : !podeEstornarTitulo) return;
+    if (acao === 'excluir' ? !podeExcluirTitulo : !(podeEstornarTitulo && isFinanceiroView)) return;
     setAcaoMassa(acao);
   };
   const handleAcaoMassaAplicada = () => {
@@ -854,7 +854,9 @@ export default function Lancamentos({
   const selecionadosParaExcluir = podeExcluirTitulo
     ? selectedPrintLancamentos.filter(item => !item.transferencia_id).map(item => item.id)
     : [];
-  const selecionadosParaEstornar = podeEstornarTitulo
+  // Estorno só existe onde a baixa aconteceu: Financeiro e Extrato. Em Contas a Pagar e
+  // Contas a Receber o título está em aberto e a ação da tela é dar baixa.
+  const selecionadosParaEstornar = podeEstornarTitulo && isFinanceiroView
     ? selectedPrintLancamentos
       .filter(item => !item.transferencia_id && (item.status_pagamento === 'pago'
         || item.status_pagamento === 'pago_parcial'
@@ -2006,7 +2008,7 @@ export default function Lancamentos({
               Excluir ({selecionadosParaExcluir.length})
             </Button>
           )}
-          {podeEstornarTitulo && (
+          {podeEstornarTitulo && isFinanceiroView && (
             <Button
               type="button"
               data-testid="estornar-massa-abrir"
@@ -2336,7 +2338,7 @@ export default function Lancamentos({
                           <LancamentoActionMenu
                             item={item}
                             podeExcluir={podeExcluirTitulo}
-                            podeEstornar={podeEstornarTitulo}
+                            podeEstornar={podeEstornarTitulo && isFinanceiroView}
                             isActive={activeMenuId === item.id}
                             isOperationalView={isOperationalView}
                             onToggle={() => setActiveMenuId(activeMenuId === item.id ? null : item.id)}
