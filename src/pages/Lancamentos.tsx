@@ -37,7 +37,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { useLancamentos, useContas, useEntidades, useCategorias, useUsuarios, useCentrosCusto, useCategoriasAjuste, useContasSaldos, useSaldosLancamentos, useReordenarExtratoDia, useLancamentoAnexosByIds, useTransferencias } from '../hooks/useData';
+import { useLancamentos, useContas, useEntidades, useCategorias, useUsuarios, useCentrosCusto, useCategoriasAjuste, useContasSaldos, useSaldosLancamentos, useReordenarExtratoDia, useLancamentoAnexosByIds, useTransferencias, useEstornarTransferencia } from '../hooks/useData';
 import { useAuth } from '../hooks/useAuth';
 import { useUIStore } from '../store/uiStore';
 import { useDragScroll } from '../hooks/useDragScroll';
@@ -51,7 +51,7 @@ import LancamentoActionMenu from '../components/Lancamentos/LancamentoActionMenu
 import FinanceiroStatusFilter from '../components/Lancamentos/FinanceiroStatusFilter';
 import ReciboModal from '../components/Lancamentos/ReciboModal';
 import AvrMassaModal from '../components/Lancamentos/AvrMassaModal';
-import AcaoMassaModal from '../components/Lancamentos/AcaoMassaModal';
+import AcaoMassaModal, { AcaoMassaAlvo, AcaoMassaIgnorado } from '../components/Lancamentos/AcaoMassaModal';
 import { idsContasDoPerfil, podeUsarAVR, podeVerSaldos, SEM_CONTA_LIBERADA } from '../config/permissions';
 import { ordenarCronologicamente } from '../services/extrato/ordemCronologica';
 
@@ -300,6 +300,7 @@ export default function Lancamentos({
     return matchingAccountIds.length > 0 ? matchingAccountIds : [SEM_CONTA_LIBERADA];
   }, [contaIdFilter, idsContasPermitidas, selectedAccountIds]);
 
+  const { estornarTransferencia } = useEstornarTransferencia();
   const {
     data: allLancamentos = [],
     totalCount = 0,
@@ -717,16 +718,24 @@ export default function Lancamentos({
 
   const handleOpenAcaoMassa = (acao: 'excluir' | 'estornar') => {
     if (selectedLancamentoIdsForBatch.length === 0) return;
-    if (acao === 'excluir' ? !podeExcluirTitulo : !(podeEstornarTitulo && isFinanceiroView)) return;
+    if (acao === 'excluir' ? alvosExcluir.length === 0 : alvosEstornar.length === 0) return;
     setAcaoMassa(acao);
   };
   const handleAcaoMassaAplicada = () => {
     setAcaoMassa(null);
     setSelectedLancamentoIdsForBatch([]);
   };
-  const estornarTituloSelecionado = async (id: string) => {
-    if (isExtratoView) await estornarLancamentoDoExtrato(id);
-    else await estornarLancamento(id);
+  const executarAcaoMassa = async (alvo: AcaoMassaAlvo, motivo: string) => {
+    if (acaoMassa === 'excluir') {
+      await deleteLancamento({ id: alvo.id });
+      return;
+    }
+    if (alvo.transferenciaId) {
+      await estornarTransferencia({ transferenciaId: alvo.transferenciaId, motivo });
+      return;
+    }
+    if (isExtratoView) await estornarLancamentoDoExtrato(alvo.id);
+    else await estornarLancamento(alvo.id);
   };
 
   const handleOpenBaixa = (id: string) => {
@@ -849,20 +858,47 @@ export default function Lancamentos({
   const selectedPrintLancamentos: LancamentoFinanceiro[] = (isExtratoView ? lancamentosExtrato : displayedLancamentos)
     .filter(item => selectedLancamentoIdsForBatch.includes(item.id));
   const selectedOperationalLancamentos = isOperationalView ? selectedPrintLancamentos : [];
-  // Ações em massa partem dos títulos realmente marcados na lista. Transferência tem fluxo
-  // próprio e estorno só vale para título já baixado: o que não se encaixa é apenas ignorado.
-  const selecionadosParaExcluir = podeExcluirTitulo
-    ? selectedPrintLancamentos.filter(item => !item.transferencia_id).map(item => item.id)
+  // Ações em massa partem dos títulos realmente marcados na lista.
+  // Excluir: só título comum — transferência não se exclui (o banco recusa; o caminho dela é o
+  // estorno). Estornar: título já baixado e também a transferência, estornada pela própria
+  // transferência. O que não se encaixa vai para "ignorados" com o motivo, para a ação nunca
+  // terminar em silêncio.
+  const rotuloDoLancamento = (item: LancamentoFinanceiro) =>
+    `nº ${item.codigo_sequencial ?? '—'} · ${item.entidades_negocio?.nome_razao_social ?? 'Sem entidade'}`;
+  const podeEstornarNaTela = podeEstornarTitulo && isFinanceiroView;
+  const transferenciasSelecionadas = selectedPrintLancamentos.filter(item => Boolean(item.transferencia_id));
+  // No Extrato cada ponta da transferência é uma linha própria: para a ação, a mesma
+  // transferência conta uma vez só (o estorno dela apaga as duas pontas de uma vez).
+  const transferenciasParaAcao = Array.from(
+    new Map<string, LancamentoFinanceiro>(
+      transferenciasSelecionadas.map(item => [item.transferencia_id as string, item])
+    ).values()
+  );
+  const titulosSelecionados = selectedPrintLancamentos.filter(item => !item.transferencia_id);
+  const titulosEstornaveis = titulosSelecionados.filter(item => item.status_pagamento === 'pago'
+    || item.status_pagamento === 'pago_parcial'
+    || item.status_pagamento === 'quitação_pendente'
+    || item.status_pagamento === 'bpi');
+
+  const alvosExcluir: AcaoMassaAlvo[] = podeExcluirTitulo
+    ? titulosSelecionados.map(item => ({ id: item.id, rotulo: rotuloDoLancamento(item) }))
     : [];
-  // Estorno só existe onde a baixa aconteceu: Financeiro e Extrato. Em Contas a Pagar e
-  // Contas a Receber o título está em aberto e a ação da tela é dar baixa.
-  const selecionadosParaEstornar = podeEstornarTitulo && isFinanceiroView
-    ? selectedPrintLancamentos
-      .filter(item => !item.transferencia_id && (item.status_pagamento === 'pago'
-        || item.status_pagamento === 'pago_parcial'
-        || item.status_pagamento === 'quitação_pendente'
-        || item.status_pagamento === 'bpi'))
-      .map(item => item.id)
+  const alvosEstornar: AcaoMassaAlvo[] = podeEstornarNaTela
+    ? [
+      ...titulosEstornaveis.map(item => ({ id: item.id, rotulo: rotuloDoLancamento(item) })),
+      ...transferenciasParaAcao.map(item => ({
+        id: item.id,
+        transferenciaId: item.transferencia_id ?? null,
+        rotulo: `Transferência · ${getTransferenciaContasLabel(item)}`,
+      })),
+    ]
+    : [];
+
+  const ignoradosExcluir: AcaoMassaIgnorado[] = podeExcluirTitulo && transferenciasParaAcao.length > 0
+    ? [{ quantidade: transferenciasParaAcao.length, motivo: 'transferência(s) não se excluem: use Estornar para removê-las' }]
+    : [];
+  const ignoradosEstornar: AcaoMassaIgnorado[] = podeEstornarNaTela && titulosSelecionados.length > titulosEstornaveis.length
+    ? [{ quantidade: titulosSelecionados.length - titulosEstornaveis.length, motivo: 'título(s) em aberto: só se estorna depois de baixado' }]
     : [];
   const operationalDocumentCodes = new Set<number>();
   const operationalTotals = selectedOperationalLancamentos.reduce(
@@ -1558,15 +1594,16 @@ export default function Lancamentos({
       isOpen={acaoMassa !== null}
       titulo={acaoMassa === 'excluir' ? 'Excluir títulos em massa' : 'Estornar títulos em massa'}
       descricao={acaoMassa === 'excluir'
-        ? 'Os títulos selecionados serão excluídos permanentemente, junto com o vínculo de conciliação bancária.'
+        ? 'Os títulos selecionados serão excluídos permanentemente, junto com o vínculo de conciliação bancária. Transferência não se exclui.'
         : isExtratoView
-          ? 'Os títulos selecionados voltam para o Financeiro sem a confirmação e sem a conciliação, aguardando nova confirmação do Master.'
-          : 'Os títulos selecionados voltam para o estado de origem e o saldo bancário é restaurado.'}
+          ? 'Os títulos selecionados voltam para o Financeiro sem a confirmação e sem a conciliação, aguardando nova confirmação do Master. As transferências selecionadas são estornadas com a justificativa informada.'
+          : 'Os títulos selecionados voltam ao estado de origem, com o saldo bancário restaurado. As transferências selecionadas são estornadas com a justificativa informada.'}
       confirmarLabel={acaoMassa === 'excluir' ? 'Excluir' : 'Estornar'}
       rotuloConcluido={acaoMassa === 'excluir' ? 'excluído(s)' : 'estornado(s)'}
-      ids={acaoMassa === 'excluir' ? selecionadosParaExcluir : selecionadosParaEstornar}
-      ignorados={selectedPrintLancamentos.length - (acaoMassa === 'excluir' ? selecionadosParaExcluir.length : selecionadosParaEstornar.length)}
-      executar={acaoMassa === 'excluir' ? (id: string) => deleteLancamento({ id }) : estornarTituloSelecionado}
+      alvos={acaoMassa === 'excluir' ? alvosExcluir : alvosEstornar}
+      ignorados={acaoMassa === 'excluir' ? ignoradosExcluir : ignoradosEstornar}
+      exigeMotivo={acaoMassa === 'estornar' && alvosEstornar.some(alvo => Boolean(alvo.transferenciaId))}
+      executar={executarAcaoMassa}
       onClose={() => setAcaoMassa(null)}
       onAplicado={handleAcaoMassaAplicada}
     />
@@ -1617,12 +1654,12 @@ export default function Lancamentos({
                     type="button"
                     data-testid="estornar-massa-abrir"
                     onClick={() => handleOpenAcaoMassa('estornar')}
-                    disabled={selecionadosParaEstornar.length === 0}
-                    title="Estornar os títulos selecionados"
+                    disabled={alvosEstornar.length === 0}
+                    title={alvosEstornar.length === 0 ? 'Nenhum título da seleção pode ser estornado' : 'Estornar os títulos selecionados'}
                     className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest text-amber-700 transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                   >
                     <History className="w-4 h-4" />
-                    Estornar ({selecionadosParaEstornar.length})
+                    Estornar ({alvosEstornar.length})
                   </button>
                 )}
                 {podeExcluirTitulo && (
@@ -1632,12 +1669,12 @@ export default function Lancamentos({
                       type="button"
                       data-testid="excluir-massa-abrir"
                       onClick={() => handleOpenAcaoMassa('excluir')}
-                      disabled={selecionadosParaExcluir.length === 0}
-                      title="Excluir os títulos selecionados"
+                      disabled={alvosExcluir.length === 0}
+                      title={alvosExcluir.length === 0 ? 'Nenhum título da seleção pode ser excluído (transferência se estorna, não se exclui)' : 'Excluir os títulos selecionados'}
                       className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest text-alert-red transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                     >
                       <Trash2 className="w-4 h-4" />
-                      Excluir ({selecionadosParaExcluir.length})
+                      Excluir ({alvosExcluir.length})
                     </button>
                   </>
                 )}
@@ -2019,12 +2056,12 @@ export default function Lancamentos({
                   type="button"
                   data-testid="estornar-massa-abrir"
                   onClick={() => handleOpenAcaoMassa('estornar')}
-                  disabled={selecionadosParaEstornar.length === 0}
-                  title="Estornar os títulos selecionados"
+                  disabled={alvosEstornar.length === 0}
+                  title={alvosEstornar.length === 0 ? 'Nenhum título da seleção pode ser estornado' : 'Estornar os títulos selecionados'}
                   className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest text-amber-700 transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                 >
                   <History className="w-4 h-4" />
-                  Estornar ({selecionadosParaEstornar.length})
+                  Estornar ({alvosEstornar.length})
                 </button>
               )}
               {podeExcluirTitulo && (
@@ -2034,12 +2071,12 @@ export default function Lancamentos({
                     type="button"
                     data-testid="excluir-massa-abrir"
                     onClick={() => handleOpenAcaoMassa('excluir')}
-                    disabled={selecionadosParaExcluir.length === 0}
-                    title="Excluir os títulos selecionados"
+                    disabled={alvosExcluir.length === 0}
+                    title={alvosExcluir.length === 0 ? 'Nenhum título da seleção pode ser excluído (transferência se estorna, não se exclui)' : 'Excluir os títulos selecionados'}
                     className="flex h-9 items-center gap-2 rounded-xl px-3 text-[10px] font-black uppercase tracking-widest text-alert-red transition-all hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
                   >
                     <Trash2 className="w-4 h-4" />
-                    Excluir ({selecionadosParaExcluir.length})
+                    Excluir ({alvosExcluir.length})
                   </button>
                 </>
               )}

@@ -674,24 +674,26 @@ export const lancamentosService = {
   },
 
   delete: async (id: string, mode: 'single' | 'all' = 'single'): Promise<boolean> => {
-    const { data: current } = await supabase
+    const { data: current, error: currentError } = await supabase
       .from('lancamentos_financeiros')
       .select('recorrencia_id')
       .eq('id', id)
       .single();
+    if (currentError) throw currentError;
 
     if (mode === 'all' && current?.recorrencia_id) {
-      const { error } = await supabase
+      const { data: recorrencia, error: recorrenciaError } = await supabase
         .from('lancamentos_financeiros')
-        .delete()
+        .select('id')
         .eq('recorrencia_id', current.recorrencia_id)
         .eq('status_pagamento', 'aberto');
-      if (error) throw error;
+      if (recorrenciaError) throw recorrenciaError;
+      for (const lancamento of recorrencia ?? []) {
+        const { error } = await supabase.rpc('excluir_lancamento_atomico', { p_lancamento_id: lancamento.id });
+        if (error) throw error;
+      }
     } else {
-      const { error } = await supabase
-        .from('lancamentos_financeiros')
-        .delete()
-        .eq('id', id);
+      const { error } = await supabase.rpc('excluir_lancamento_atomico', { p_lancamento_id: id });
       if (error) throw error;
     }
     return true;
