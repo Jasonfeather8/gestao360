@@ -331,7 +331,7 @@ export default function TransferenciasBancarias() {
         tarifaCentroCustoId: tarifaCentroCustoId || undefined,
         observacao,
       });
-      setConfirmacao(`Transferência registrada: ${origemNome} → ${destinoNome} · ${moeda.format(valorCentavos / 100)} · ${formatarData(dataTransferencia)}.`);
+      setConfirmacao(`Transferência registrada e aprovada: ${origemNome} → ${destinoNome} · ${moeda.format(valorCentavos / 100)} · ${formatarData(dataTransferencia)}.`);
       limparFormulario();
     } catch (error) {
       setErro(error instanceof Error ? error.message : 'Não foi possível registrar a transferência.');
@@ -349,7 +349,7 @@ export default function TransferenciasBancarias() {
           </div>
         </header>
 
-        <p className="mb-5 flex items-start gap-2 rounded-lg bg-primary/5 p-3 text-sm text-on-surface-variant"><Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />A transferência é uma movimentação entre contas e não entra no resultado (DRE).</p>
+        <p className="mb-5 flex items-start gap-2 rounded-lg bg-primary/5 p-3 text-sm text-on-surface-variant"><Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary" />A transferência é uma movimentação entre contas e não entra no resultado (DRE). Ela é registrada já aprovada — os títulos não passam pelo Financeiro como “Pend. Gestor” e os saldos operacional e confirmado mudam na hora.</p>
 
         <form onSubmit={enviar} className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
