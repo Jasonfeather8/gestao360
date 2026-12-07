@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.conciliar_transferencias_manual(uuid[]) TO authenticated, service_role

@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.conciliar_transferencias_manual(uuid[]) FROM PUBLIC, anon

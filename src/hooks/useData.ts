@@ -320,6 +320,18 @@ export function useConciliarTransferencia() {
   return { conciliarTransferencia: mutation.mutateAsync, isConciliando: mutation.isPending };
 }
 
+export function useConciliarTransferenciasManual() {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (transferenciaIds: string[]) => transferenciasService.conciliarManual(transferenciaIds),
+    onSuccess: () => {
+      ['transferencias', 'lancamentos', 'contasSaldos', 'dashboardStats', 'dashboardIndicadores', 'auditoriaLogs', 'notifications', 'transacoesBanco', 'conciliacoes']
+        .forEach((queryKey) => queryClient.invalidateQueries({ queryKey: [queryKey] }));
+    },
+  });
+  return { conciliarTransferenciasManual: mutation.mutateAsync, isConciliandoManual: mutation.isPending };
+}
+
 export function useDecidirTransferencia() {
   const queryClient = useQueryClient();
   const mutation = useMutation({

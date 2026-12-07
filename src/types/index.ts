@@ -645,6 +645,8 @@ export interface TransferenciaBancaria {
   updated_at: string;
   confirmado_por?: string | null;
   confirmado_em?: string | null;
+  conciliacao_manual_por?: string | null;
+  conciliacao_manual_em?: string | null;
   aprovado_em: string | null;
   reprovado_em: string | null;
   motivo_reprovacao: string | null;

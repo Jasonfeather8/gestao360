@@ -1,0 +1,2 @@
+COMMENT ON COLUMN public.transferencias_bancarias.conciliacao_manual_em IS 'Quando a transferência foi conciliada manualmente, sem extrato bancário (dados antigos migrados).';
+COMMENT ON COLUMN public.transferencias_bancarias.conciliacao_manual_por IS 'Usuário (Master ou Gerente) que fez a conciliação manual da transferência.'

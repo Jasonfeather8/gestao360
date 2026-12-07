@@ -182,6 +182,16 @@ export const transferenciasService = {
     return data as TransferenciaBancaria;
   },
 
+  conciliarManual: async (transferenciaIds: string[]): Promise<{ conciliadas: number }> => {
+    const { data, error } = await supabase.rpc('conciliar_transferencias_manual', {
+      p_transferencia_ids: transferenciaIds,
+    });
+    // O erro do Supabase não é uma instância de Error: sem converter, a mensagem do banco
+    // (ex.: títulos ainda não confirmados pelo Master) seria trocada por um texto genérico.
+    if (error) throw new Error(error.message);
+    return (data ?? { conciliadas: 0 }) as { conciliadas: number };
+  },
+
   identificarTransferencia: async (transacaoId: string, contaRelacionadaId: string): Promise<TransferenciaBancaria> => {
     const { data, error } = await supabase.rpc('identificar_transacao_transferencia_atomica', {
       p_transacao_id: transacaoId,

@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowLeftRight, CheckCircle2, Info, Landmark, LoaderCircle } from 'lucide-react';
 import MoneyInput from '../MoneyInput';
 import AccountFilterCards from '../Lancamentos/AccountFilterCards';
 import DecisaoTransferenciaModal from './DecisaoTransferenciaModal';
-import { useCategorias, useCentrosCusto, useContas, useContasSaldos, useCriarTransferencia, useConfirmarTransferencia, useDecidirTransferencia, useEstornarTransferencia, useTransferencias } from '../../hooks/useData';
+import { useCategorias, useCentrosCusto, useContas, useContasSaldos, useCriarTransferencia, useConfirmarTransferencia, useConciliarTransferenciasManual, useDecidirTransferencia, useEstornarTransferencia, useTransferencias } from '../../hooks/useData';
 import { useDragScroll } from '../../hooks/useDragScroll';
 import { useAuth } from '../../hooks/useAuth';
 import type { TransferenciaBancaria, TransferenciaStatus } from '../../types';
@@ -54,6 +54,23 @@ function grupoDaTransferencia(transferencia: TransferenciaBancaria): GrupoSituac
   return 'pendentes';
 }
 
+/**
+ * Transferência que pode ser conciliada manualmente: já aprovada (títulos confirmados pelo
+ * Master) e ainda sem conciliação em algum dos lados. Só existe quando não há extrato
+ * bancário para conciliar — dados antigos migrados.
+ */
+function podeConciliarManualmente(transferencia: TransferenciaBancaria): boolean {
+  return transferencia.status === 'conciliada'
+    && !transferencia.conciliacao_manual_em
+    && (!transferencia.transacao_origem_id || !transferencia.transacao_destino_id);
+}
+
+function rotuloLadoConciliacao(transferencia: TransferenciaBancaria, lado: 'origem' | 'destino'): string {
+  const transacaoId = lado === 'origem' ? transferencia.transacao_origem_id : transferencia.transacao_destino_id;
+  if (transacaoId) return 'conciliada';
+  return transferencia.conciliacao_manual_em ? 'conciliada manualmente' : 'pendente';
+}
+
 function formatarData(data: string): string {
   return dataFormatada.format(new Date(`${data}T00:00:00Z`));
 }
@@ -62,6 +79,7 @@ function linhaTransferencia(
   transferencia: TransferenciaBancaria,
   role: string,
   abrirDecisao: (transferencia: TransferenciaBancaria, modo: 'aprovar' | 'reprovar' | 'estornar') => void,
+  selecao: { elegivel: boolean; marcada: boolean; onAlternar: () => void },
 ) {
   const status = statusTransferencia[transferencia.status];
   const reprovada = Boolean(transferencia.reprovado_em);
@@ -88,11 +106,16 @@ function linhaTransferencia(
             <span>{transferencia.conta_destino?.nome || 'Conta de destino'}</span>
           </p>
           <p className="mt-1 text-xs text-on-surface-variant">
-            Conciliação: origem {transferencia.transacao_origem_id ? 'conciliada' : 'pendente'} · destino {transferencia.transacao_destino_id ? 'conciliada' : 'pendente'}
+            Conciliação: origem {rotuloLadoConciliacao(transferencia, 'origem')} · destino {rotuloLadoConciliacao(transferencia, 'destino')}
           </p>
           {pendente && !transferencia.confirmado_em && <p className="mt-1 text-xs text-primary">Confirme os dados da transferência para movimentar o saldo operacional (saída na origem e entrada no destino) e enviar os títulos ao Financeiro como “Pend. Gestor”. A aprovação — e o efeito no saldo confirmado — é feita pelo Master no Financeiro. A conciliação do extrato pode ser feita depois, inclusive pelo gerente.</p>}
           {pendente && transferencia.confirmado_em && <p className="mt-1 text-xs text-primary">Títulos já no Financeiro como “Pend. Gestor”, aguardando aprovação do Master. O saldo operacional já foi movimentado; o saldo confirmado só muda na aprovação. A conciliação do extrato é opcional e pode ser feita depois.</p>}
           {transferencia.confirmado_em && !reprovada && <p className="mt-1 text-xs text-bank-truth-green">Dados confirmados em {dataHoraFormatada.format(new Date(transferencia.confirmado_em))}</p>}
+          {transferencia.conciliacao_manual_em && (
+            <p className="mt-1 text-xs text-bank-truth-green">
+              Conciliada manualmente em {dataHoraFormatada.format(new Date(transferencia.conciliacao_manual_em))} — sem extrato bancário.
+            </p>
+          )}
           {transferencia.tarifa && <p className="mt-1 text-xs text-on-surface-variant">Tarifa: {moeda.format(Number(transferencia.tarifa.valor_previsto))}</p>}
           {transferencia.status === 'conciliada' && transferencia.aprovado_em && <p className="mt-1 text-xs text-bank-truth-green">Aprovada em {dataHoraFormatada.format(new Date(transferencia.aprovado_em))}</p>}
           {transferencia.status === 'conciliada' && <p className="mt-1 text-xs text-bank-truth-green">Saldos ajustados: {moeda.format(-Number(transferencia.valor))} em {transferencia.conta_origem?.nome || 'conta de origem'} · {moeda.format(Number(transferencia.valor))} em {transferencia.conta_destino?.nome || 'conta de destino'}{transferencia.tarifa ? ` · tarifa de ${moeda.format(Number(transferencia.tarifa.valor_previsto))} em ${transferencia.conta_origem?.nome || 'conta de origem'}` : ''}</p>}
