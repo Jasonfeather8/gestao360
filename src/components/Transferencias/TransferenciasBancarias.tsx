@@ -68,7 +68,8 @@ function podeConciliarManualmente(transferencia: TransferenciaBancaria): boolean
 function rotuloLadoConciliacao(transferencia: TransferenciaBancaria, lado: 'origem' | 'destino'): string {
   const transacaoId = lado === 'origem' ? transferencia.transacao_origem_id : transferencia.transacao_destino_id;
   if (transacaoId) return 'conciliada';
-  return transferencia.conciliacao_manual_em ? 'conciliada manualmente' : 'pendente';
+  if (transferencia.status === 'conciliada' && transferencia.conciliacao_manual_em) return 'conciliada manualmente';
+  return 'pendente';
 }
 
 function formatarData(data: string): string {
@@ -111,7 +112,7 @@ function linhaTransferencia(
           {pendente && !transferencia.confirmado_em && <p className="mt-1 text-xs text-primary">Confirme os dados da transferência para movimentar o saldo operacional (saída na origem e entrada no destino) e enviar os títulos ao Financeiro como “Pend. Gestor”. A aprovação — e o efeito no saldo confirmado — é feita pelo Master no Financeiro. A conciliação do extrato pode ser feita depois, inclusive pelo gerente.</p>}
           {pendente && transferencia.confirmado_em && <p className="mt-1 text-xs text-primary">Títulos já no Financeiro como “Pend. Gestor”, aguardando aprovação do Master. O saldo operacional já foi movimentado; o saldo confirmado só muda na aprovação. A conciliação do extrato é opcional e pode ser feita depois.</p>}
           {transferencia.confirmado_em && !reprovada && <p className="mt-1 text-xs text-bank-truth-green">Dados confirmados em {dataHoraFormatada.format(new Date(transferencia.confirmado_em))}</p>}
-          {transferencia.conciliacao_manual_em && (
+          {transferencia.status === 'conciliada' && transferencia.conciliacao_manual_em && (
             <p className="mt-1 text-xs text-bank-truth-green">
               Conciliada manualmente em {dataHoraFormatada.format(new Date(transferencia.conciliacao_manual_em))} — sem extrato bancário.
             </p>
@@ -123,6 +124,19 @@ function linhaTransferencia(
           {transferencia.estornado_em && <p className="mt-1 text-xs text-alert-red">Estornada em {dataHoraFormatada.format(new Date(transferencia.estornado_em))}{transferencia.motivo_estorno ? ` · ${transferencia.motivo_estorno}` : ''}</p>}
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:justify-end">
+          {selecao.elegivel && (
+            <label className="flex items-center gap-2 rounded-lg border border-surface-border px-2.5 py-1.5 text-xs font-bold text-on-surface-variant">
+              <input
+                type="checkbox"
+                data-testid="transferencia-conciliar-checkbox"
+                aria-label={`Selecionar para conciliação manual: ${transferencia.conta_origem?.nome || 'conta de origem'} → ${transferencia.conta_destino?.nome || 'conta de destino'}`}
+                checked={selecao.marcada}
+                onChange={selecao.onAlternar}
+                className="h-4 w-4 cursor-pointer accent-primary"
+              />
+              Conciliar
+            </label>
+          )}
           <span className="text-sm font-black text-on-surface">{moeda.format(Number(transferencia.valor))}</span>
           <span className={`text-xs font-bold ${corStatus}`}>{rotuloStatus}</span>
           {acoesDisponiveis && pendente && (role === 'master' || role === 'gerente') && (
@@ -155,6 +169,7 @@ export default function TransferenciasBancarias() {
   const { confirmarTransferencia, isConfirmando } = useConfirmarTransferencia();
   const { decidirTransferencia, isDecidindo } = useDecidirTransferencia();
   const { estornarTransferencia, isEstornando } = useEstornarTransferencia();
+  const { conciliarTransferenciasManual, isConciliandoManual } = useConciliarTransferenciasManual();
   const contas = useMemo(() => contasData.filter((conta) => !('status' in conta) || conta.status !== 'excluido'), [contasData]);
   const categorias = useMemo(() => categoriasData.filter((categoria) => categoria.tipo === 'saida' && (!('status' in categoria) || categoria.status !== 'excluido')), [categoriasData]);
   const centros = useMemo(() => centrosData.filter((centro) => !('status' in centro) || centro.status !== 'excluido'), [centrosData]);
@@ -182,6 +197,8 @@ export default function TransferenciasBancarias() {
   const [transferenciaDecisao, setTransferenciaDecisao] = useState<TransferenciaBancaria | null>(null);
   const [modoDecisao, setModoDecisao] = useState<'aprovar' | 'reprovar' | 'estornar' | null>(null);
   const [erroDecisao, setErroDecisao] = useState('');
+  const [selecionadasConciliacao, setSelecionadasConciliacao] = useState<string[]>([]);
+  const [mensagemConciliacao, setMensagemConciliacao] = useState<{ texto: string; tipo: 'sucesso' | 'erro' } | null>(null);
   const tarifaCentavos = emCentavos(tarifa);
   const transferenciasFiltradas = useMemo(() => transferencias.filter((transferencia) => {
     const correspondeConta = contasSelecionadas.length === 0
@@ -190,6 +207,50 @@ export default function TransferenciasBancarias() {
     return correspondeConta && gruposAtivos.includes(grupoDaTransferencia(transferencia));
   }), [transferencias, contasSelecionadas, gruposAtivos]);
   const filtroAtivo = contasSelecionadas.length > 0 || gruposAtivos.length !== gruposSituacao.length;
+  const podeConciliar = role === 'master' || role === 'gerente';
+  const transferenciasConciliareis = useMemo(
+    () => transferenciasFiltradas.filter(podeConciliarManualmente),
+    [transferenciasFiltradas],
+  );
+
+  // A seleção acompanha a lista visível: some sozinha quando um filtro esconde a transferência
+  // ou quando a conciliação manual a retira da fila.
+  useEffect(() => {
+    const elegiveis = new Set(transferenciasConciliareis.map((transferencia) => transferencia.id));
+    setSelecionadasConciliacao((atuais) => {
+      const mantidas = atuais.filter((id) => elegiveis.has(id));
+      return mantidas.length === atuais.length ? atuais : mantidas;
+    });
+  }, [transferenciasConciliareis]);
+
+  const alternarSelecaoConciliacao = (id: string) => {
+    setSelecionadasConciliacao((atuais) => (atuais.includes(id) ? atuais.filter((item) => item !== id) : [...atuais, id]));
+  };
+
+  const todasConciliareisSelecionadas = transferenciasConciliareis.length > 0
+    && transferenciasConciliareis.every((transferencia) => selecionadasConciliacao.includes(transferencia.id));
+
+  const alternarTodasConciliareis = () => {
+    setSelecionadasConciliacao(todasConciliareisSelecionadas ? [] : transferenciasConciliareis.map((transferencia) => transferencia.id));
+  };
+
+  const conciliarSelecionadas = async () => {
+    if (selecionadasConciliacao.length === 0) return;
+    setMensagemConciliacao(null);
+    try {
+      const { conciliadas } = await conciliarTransferenciasManual(selecionadasConciliacao);
+      setSelecionadasConciliacao([]);
+      setMensagemConciliacao({
+        texto: `${conciliadas} ${conciliadas === 1 ? 'transferência conciliada' : 'transferências conciliadas'} manualmente. Os títulos já aparecem no Extrato.`,
+        tipo: 'sucesso',
+      });
+    } catch (error) {
+      setMensagemConciliacao({
+        texto: error instanceof Error ? error.message : 'Não foi possível conciliar as transferências selecionadas.',
+        tipo: 'erro',
+      });
+    }
+  };
 
   const abrirDecisao = (transferencia: TransferenciaBancaria, modo: 'aprovar' | 'reprovar' | 'estornar') => {
     setTransferenciaDecisao(transferencia);
@@ -390,6 +451,42 @@ export default function TransferenciasBancarias() {
             <span className="text-xs text-on-surface-variant">{filtroAtivo ? `${transferenciasFiltradas.length} de ${transferencias.length}` : transferencias.length}</span>
           </div>
         </header>
+        {podeConciliar && transferenciasConciliareis.length > 0 && (
+          <div className="mb-4 flex flex-col gap-3 rounded-lg border border-surface-border bg-primary/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <label className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+                <input
+                  type="checkbox"
+                  data-testid="transferencias-selecionar-todas"
+                  checked={todasConciliareisSelecionadas}
+                  onChange={alternarTodasConciliareis}
+                  className="h-4 w-4 cursor-pointer accent-primary"
+                />
+                Selecionar todas as conciliáveis ({transferenciasConciliareis.length})
+              </label>
+              <p className="text-xs text-on-surface-variant">Conciliação manual de transferências antigas já aprovadas pelo Master, sem extrato bancário para conciliar.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs font-semibold text-on-surface-variant">{selecionadasConciliacao.length} selecionada(s)</span>
+              <button
+                type="button"
+                data-testid="transferencias-conciliar-selecionadas"
+                onClick={() => void conciliarSelecionadas()}
+                disabled={selecionadasConciliacao.length === 0 || isConciliandoManual}
+                className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isConciliandoManual ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> : <CheckCircle2 aria-hidden="true" className="h-4 w-4" />}
+                Conciliar selecionadas
+              </button>
+            </div>
+          </div>
+        )}
+        {mensagemConciliacao && (
+          <p role={mensagemConciliacao.tipo === 'erro' ? 'alert' : 'status'} className={`mb-4 flex items-start gap-2 rounded-lg p-3 text-sm font-semibold ${mensagemConciliacao.tipo === 'erro' ? 'bg-alert-red/10 text-alert-red' : 'bg-bank-truth-green/10 text-bank-truth-green'}`}>
+            {mensagemConciliacao.tipo === 'sucesso' && <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />}
+            {mensagemConciliacao.texto}
+          </p>
+        )}
         {isLoading ? <p role="status" className="py-5 text-sm text-on-surface-variant">Carregando transferências…</p>
           : isError ? <p role="alert" className="py-5 text-sm text-alert-red">Não foi possível carregar o histórico de transferências.</p>
             : transferencias.length === 0 ? <p className="py-5 text-sm text-on-surface-variant">Nenhuma transferência registrada</p>
@@ -398,6 +495,11 @@ export default function TransferenciasBancarias() {
                   transferencia,
                   role,
                   abrirDecisao,
+                  {
+                    elegivel: podeConciliar && podeConciliarManualmente(transferencia),
+                    marcada: selecionadasConciliacao.includes(transferencia.id),
+                    onAlternar: () => alternarSelecaoConciliacao(transferencia.id),
+                  },
                 ))}</div>}
       </section>
       <DecisaoTransferenciaModal
