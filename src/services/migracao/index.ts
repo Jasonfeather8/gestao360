@@ -156,6 +156,15 @@ export async function importarLinhas(
   conciliar = false,
   aoProgredir?: (enviadas: number, total: number) => void
 ): Promise<ResultadoImportacao> {
+  // Blindagem: com qualquer linha incompleta nada é enviado. A tela já bloqueia antes,
+  // mas esta checagem garante que nenhuma chamada direta provoque importação parcial.
+  const comPendencia = linhas.filter(linha => linha.pendencias.length > 0);
+  if (comPendencia.length > 0) {
+    const numeros = comPendencia.slice(0, 10).map(linha => linha.linhaOrigem).join(', ');
+    const restante = comPendencia.length > 10 ? ` (e mais ${comPendencia.length - 10})` : '';
+    throw new Error(`Nada foi importado: ${comPendencia.length} linha(s) ainda têm pendências. Revise as linhas ${numeros}${restante}.`);
+  }
+
   let loteId: string | null = null;
   let enviadas = 0;
   const acumulado: ResultadoImportacao = {

@@ -8,8 +8,10 @@ import { chavesRepetidas, detectarColunas, importarLinhas, lerPlanilha, LOTES_PO
 import type { MigracaoEscolhasManuais } from '../../services/migracao';
 import type { OrigemDuplicata } from '../../services/migracao/duplicatas';
 import type { MigracaoCadastros, MigracaoCampo, MigracaoColunas, MigracaoLinha, PlanilhaMigracao } from '../../types';
-import { podeSalvarNome } from '../../utils/validacaoNomes';
+import { podeSalvarNome, similaridadeNomes } from '../../utils/validacaoNomes';
 import { mensagemDoErro } from '../../services/erros';
+import PendenciasMigracao from './PendenciasMigracao';
+import type { CampoPendencia, GrupoPendencia, GrupoPendenciaSimples } from './PendenciasMigracao';
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const LINHAS_POR_PAGINA = 100;
@@ -26,6 +28,33 @@ const podeIncluir = (linha: MigracaoLinha) => linha.situacao === 'pronta'
   || (linha.situacao === 'duplicada' && linha.duplicataAutorizada === true);
 type CampoManual = keyof MigracaoEscolhasManuais;
 type CadastroRapido = { linhaId: string; campo: 'cliente' | 'categoria' | 'centroCusto'; nome: string; tipo: 'entrada' | 'saida' | null; erro: string; carregando: boolean };
+const CAMPOS_PENDENCIA: CampoPendencia[] = ['cliente', 'conta', 'categoria', 'centroCusto'];
+
+/** Descobre a qual cadastro a mensagem de pendência se refere (só as de nome). */
+function campoDaPendencia(pendencia: string): CampoPendencia | null {
+  if (pendencia.startsWith('Selecione o cliente')) return 'cliente';
+  if (pendencia.startsWith('Selecione a conta')) return 'conta';
+  if (pendencia.startsWith('Selecione a categoria')) return 'categoria';
+  if (pendencia.startsWith('Selecione o centro de custo')) return 'centroCusto';
+  return null;
+}
+
+function cadastrosDoCampo(campo: CampoPendencia, cadastros: MigracaoCadastros): { id: string; nome: string }[] {
+  if (campo === 'cliente') return cadastros.clientes;
+  if (campo === 'conta') return cadastros.contas;
+  if (campo === 'categoria') return cadastros.categorias;
+  return cadastros.centrosCusto;
+}
+
+/** Nomes de cadastro existentes parecidos com o nome que veio da planilha (provável erro de digitação). */
+function sugestoesPara(campo: CampoPendencia, nome: string, cadastros: MigracaoCadastros): { id: string; nome: string }[] {
+  return cadastrosDoCampo(campo, cadastros)
+    .map((item) => ({ id: item.id, nome: item.nome, score: similaridadeNomes(nome, item.nome) }))
+    .filter((item) => item.score >= 0.5)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map(({ id, nome: nomeItem }) => ({ id, nome: nomeItem }));
+}
 
 export default function MigracaoDados() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -56,6 +85,8 @@ export default function MigracaoDados() {
   const [remapeando, setRemapeando] = useState(false);
   // Modal que pergunta se as linhas devem entrar já conciliadas (planilhas que são o extrato).
   const [confirmarConciliacao, setConfirmarConciliacao] = useState(false);
+  // Modal com as pendências agrupadas — abre pelo aviso do topo e ao tentar importar.
+  const [pendenciasAbertas, setPendenciasAbertas] = useState(false);
   const { data: contas = [] } = useContas();
   const { data: categorias = [], createCategory } = useCategorias();
   const { data: centrosCusto = [], createCC } = useCentrosCusto();
@@ -89,6 +120,7 @@ export default function MigracaoDados() {
     setAvisos([]);
     setResultado(null);
     setConfirmarConciliacao(false);
+    setPendenciasAbertas(false);
     if (inputRef.current) inputRef.current.value = '';
   };
 
@@ -121,6 +153,33 @@ export default function MigracaoDados() {
       valor: selecionadas.reduce((total, linha) => total + (linha.valor ?? 0), 0),
     };
   }, [linhas]);
+
+  /** Agrupa as pendências por cadastro (nome vindo da planilha) e por motivo simples. */
+  const pendencias = useMemo(() => {
+    const nomes = nomesOriginais.current;
+    const porCampo: Record<CampoPendencia, Map<string, number[]>> = { cliente: new Map(), conta: new Map(), categoria: new Map(), centroCusto: new Map() };
+    const simples = new Map<string, number[]>();
+    for (const linha of linhas) {
+      if (linha.situacao !== 'pendente') continue;
+      for (const pendencia of linha.pendencias) {
+        const campo = campoDaPendencia(pendencia);
+        const nome = campo ? (nomes[`${linha.id}:${campo}`] ?? '').trim() : '';
+        if (campo && nome) {
+          porCampo[campo].set(nome, [...(porCampo[campo].get(nome) ?? []), linha.linhaOrigem]);
+        } else {
+          simples.set(pendencia, [...(simples.get(pendencia) ?? []), linha.linhaOrigem]);
+        }
+      }
+    }
+    const grupos: GrupoPendencia[] = [];
+    for (const campo of CAMPOS_PENDENCIA) {
+      for (const [nome, numeros] of porCampo[campo]) {
+        grupos.push({ campo, nome, linhas: numeros, sugestoes: sugestoesPara(campo, nome, cadastros) });
+      }
+    }
+    const outras: GrupoPendenciaSimples[] = [...simples.entries()].map(([rotulo, numeros]) => ({ rotulo, linhas: numeros }));
+    return { grupos, outras };
+  }, [linhas, cadastros]);
 
   const escolhasDaLinha = (linha: MigracaoLinha): MigracaoEscolhasManuais => {
     const escolhas: MigracaoEscolhasManuais = {};
@@ -318,7 +377,39 @@ export default function MigracaoDados() {
     }
   };
 
+  /** Primeira linha pendente com o nome da planilha informado — âncora para aplicar a escolha ao grupo. */
+  const linhaDoGrupo = (campo: CampoPendencia, nome: string) =>
+    linhas.find((item) => (nomesOriginais.current[`${item.id}:${campo}`] ?? '').trim() === nome);
+
+  const aplicarCadastroPendencia = (campo: CampoPendencia, nome: string, id: string, selecionado: { id: string; nome: string }) => {
+    const linha = linhaDoGrupo(campo, nome);
+    if (linha) aplicarGrupo(linha, campo, id, selecionado);
+  };
+
+  /** Fecha o modal, mostra só as pendências e leva a grade até a linha indicada. */
+  const irParaLinhaPendente = (linhaOrigem: number) => {
+    setPendenciasAbertas(false);
+    setSomentePendencias(true);
+    const indice = linhas.filter((linha) => linha.situacao === 'pendente').findIndex((linha) => linha.linhaOrigem === linhaOrigem);
+    if (indice >= 0) setPaginaRevisao(Math.floor(indice / LINHAS_POR_PAGINA));
+  };
+
+  /** Abre o formulário de cadastro rápido já na linha do grupo, com o nome da planilha preenchido. */
+  const cadastrarNovoPendencia = (campo: CampoPendencia, nome: string) => {
+    if (campo === 'conta') return;
+    const linha = linhaDoGrupo(campo, nome);
+    if (!linha) return;
+    irParaLinhaPendente(linha.linhaOrigem);
+    abrirCadastroRapido(linha, campo);
+  };
+
   const executarImportacao = async (conciliar: boolean) => {
+    const comPendencia = linhas.filter((linha) => linha.situacao === 'pendente');
+    if (comPendencia.length > 0) {
+      setConfirmarConciliacao(false);
+      setPendenciasAbertas(true);
+      return;
+    }
     const selecionadas = linhas.filter((linha) => linha.incluir);
     if (!planilha || selecionadas.length === 0) return;
     setImportando(true);
@@ -341,6 +432,10 @@ export default function MigracaoDados() {
 
   // Antes de importar, pergunta se as linhas devem entrar já conciliadas.
   const importar = () => {
+    if (contadores.pendentes > 0) {
+      setPendenciasAbertas(true);
+      return;
+    }
     const selecionadas = linhas.filter((linha) => linha.incluir);
     if (!planilha || selecionadas.length === 0) return;
     const autorizadas = selecionadas.filter((linha) => linha.duplicataAutorizada).length;
@@ -353,12 +448,28 @@ export default function MigracaoDados() {
     void executarImportacao(conciliar);
   };
 
+  /** Fecha o resultado parcial sem descartar a planilha e reavalia as linhas contra o banco. */
+  const revisarAposImportacao = () => {
+    // As linhas que entraram deixam de precisar de autorização de duplicata — agora são
+    // duplicatas reais no banco e não podem voltar selecionadas para uma nova importação.
+    if (resultado) {
+      const comErro = new Set(resultado.erros.map((item) => item.linha));
+      for (const linha of linhas) {
+        if (linha.incluir && !comErro.has(linha.linhaOrigem)) autorizacoesDuplicata.current.delete(linha.linhaOrigem);
+      }
+    }
+    setResultado(null);
+    if (planilha && aba) void montar(planilha, aba, linhaCabecalho, colunas);
+  };
+
   const undo = async (id: string) => {
     if (!window.confirm('Deseja desfazer este lote? Os lançamentos importados serão removidos.')) return;
     try { await desfazer.mutateAsync(id); }
     catch (cause) { setErro(mensagemDoErro(cause, 'Não foi possível desfazer o lote.')); }
   };
 
+  // O botão fica ativo também quando só há pendências: clicar nele abre o modal de resolução.
+  const podeImportar = (contadores.selecionadas > 0 || contadores.pendentes > 0) && !remapeando && !importando;
   const opcoesCampo = (campo: 'cliente' | 'conta' | 'categoria' | 'centroCusto', linha: MigracaoLinha) => campo === 'cliente' ? cadastros.clientes : campo === 'conta' ? cadastros.contas : campo === 'categoria' ? cadastros.categorias.filter((categoria) => !linha.tipo || categoria.tipo === linha.tipo) : cadastros.centrosCusto;
   const linhasFiltradas = somentePendencias ? linhas.filter((linha) => linha.situacao === 'pendente') : linhas;
   const totalPaginasRevisao = Math.max(1, Math.ceil(linhasFiltradas.length / LINHAS_POR_PAGINA));
@@ -383,6 +494,7 @@ export default function MigracaoDados() {
         {lendo && <div className="rounded-xl border border-surface-border p-6"><div className="flex items-center gap-3 text-sm font-semibold text-on-surface"><LoaderCircle className="h-5 w-5 animate-spin text-primary" />Lendo e interpretando a planilha… {progresso}%</div><div className="mt-4 h-2 overflow-hidden rounded-full bg-surface-container-low"><div className="h-full bg-primary transition-all" style={{ width: `${progresso}%` }} /></div></div>}
         {erro && <p role="alert" className="mt-4 rounded-lg bg-alert-red/10 p-3 text-sm text-alert-red">{erro}</p>}
         {avisos.length > 0 && <div role="status" className="mt-4 rounded-lg bg-pending-amber/10 p-3 text-sm text-pending-amber"><p className="font-bold">Avisos</p><ul className="mt-1 list-inside list-disc">{avisos.map((aviso, index) => <li key={`${aviso}-${index}`}>{aviso}</li>)}</ul></div>}
+        {planilha && contadores.pendentes > 0 && <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-pending-amber/10 p-3 text-sm text-pending-amber"><p className="flex items-center gap-2 font-bold"><AlertTriangle className="h-4 w-4 shrink-0" />{contadores.pendentes} linha(s) com pendências impedem a importação — nada é enviado até resolver.</p><button type="button" data-testid="migracao-abrir-pendencias" onClick={() => setPendenciasAbertas(true)} className="rounded-lg bg-pending-amber px-3 py-2 text-xs font-bold text-white transition hover:opacity-90">Resolver pendências</button></div>}
         {planilha && <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-container-low p-3"><div><p className="text-sm font-bold text-on-surface">{planilha.nome}</p><p className="text-xs text-on-surface-variant">{(planilha.tamanho / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} KB · {linhas.length} linhas</p></div><div className="flex gap-2"><button type="button" onClick={() => inputRef.current?.click()} className="rounded-lg border border-surface-border px-3 py-2 text-xs font-bold text-on-surface focus-visible:ring-2 focus-visible:ring-primary">Trocar arquivo</button><button type="button" onClick={limparImportacao} className="rounded-lg border border-surface-border px-3 py-2 text-xs font-bold text-on-surface focus-visible:ring-2 focus-visible:ring-primary">Limpar</button></div></div>
           {planilha.abas.length > 1 && <label className="flex flex-col gap-1 text-xs font-black uppercase tracking-widest text-secondary">Aba da planilha<select aria-label="Selecionar aba da planilha" value={aba} onChange={(event) => void selecionarAba(event.target.value)} className={`${classeCampo} max-w-sm text-sm font-normal`}>{planilha.abas.map((item) => <option key={item.nome} value={item.nome}>{item.nome}</option>)}</select></label>}
@@ -394,7 +506,7 @@ export default function MigracaoDados() {
               <button type="button" disabled={importando || remapeando} onClick={() => setLinhas((current) => current.map((linha) => (podeIncluir(linha) ? { ...linha, incluir: true, incluirManual: true } : linha)))} className="rounded-lg border border-surface-border px-3 py-2 text-xs font-bold text-on-surface focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50">Selecionar todas</button>
               <button type="button" disabled={importando || remapeando} onClick={() => setLinhas((current) => current.map((linha) => ({ ...linha, incluir: false, incluirManual: true })))} className="rounded-lg border border-surface-border px-3 py-2 text-xs font-bold text-on-surface focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50">Limpar seleção</button>
               {contadores.duplicadas > 0 && <button type="button" data-testid="migracao-autorizar-duplicadas" disabled={importando || remapeando} onClick={autorizarTodasDuplicadas} className="rounded-lg border border-surface-border px-3 py-2 text-xs font-bold text-on-surface focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50">Permitir todas as duplicadas</button>}
-              <button type="button" disabled={contadores.selecionadas === 0 || remapeando || importando} onClick={() => void importar()} className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">{importando ? 'Importando…' : `Importar ${contadores.selecionadas}`}</button>
+              <button type="button" data-testid="migracao-importar" disabled={!podeImportar} onClick={() => { if (contadores.pendentes > 0) { setPendenciasAbertas(true); return; } void importar(); }} className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">{importando ? 'Importando…' : contadores.selecionadas === 0 && contadores.pendentes > 0 ? 'Resolver pendências' : `Importar ${contadores.selecionadas}`}</button>
             </div>
           </div>
           {remapeando && <p className="flex items-center gap-2 text-xs text-on-surface-variant"><LoaderCircle className="h-4 w-4 animate-spin" />Recalculando linhas…</p>}
@@ -476,6 +588,19 @@ export default function MigracaoDados() {
         </footer>}
       </section>
 
+      {pendenciasAbertas && (
+        <PendenciasMigracao
+          grupos={pendencias.grupos}
+          outras={pendencias.outras}
+          totalPendentes={contadores.pendentes}
+          cadastros={cadastros}
+          onFechar={() => setPendenciasAbertas(false)}
+          onAplicarCadastro={aplicarCadastroPendencia}
+          onCadastrarNovo={cadastrarNovoPendencia}
+          onIrParaLinha={irParaLinhaPendente}
+        />
+      )}
+
       {confirmarConciliacao && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <motion.section
@@ -504,16 +629,18 @@ export default function MigracaoDados() {
             className="w-full max-w-lg rounded-[28px] bg-white p-6 shadow-2xl dark:bg-surface sm:p-8"
           >
             <h2 id="migracao-concluido-title" className={`flex items-center gap-2 text-lg font-black ${resultado.erros.length > 0 ? 'text-pending-amber' : 'text-bank-truth-green'}`}>
-              {resultado.erros.length > 0 ? <><AlertTriangle className="h-5 w-5" />Importação concluída com {resultado.erros.length} linha(s) não importada(s)</> : <><CheckCircle2 className="h-5 w-5" />Importação concluída</>}
+              {resultado.erros.length > 0 ? <><AlertTriangle className="h-5 w-5" />Importação parcial — {resultado.erros.length} linha(s) não importada(s)</> : <><CheckCircle2 className="h-5 w-5" />Importação concluída</>}
             </h2>
+            {resultado.erros.length > 0 && <p className="mt-2 text-sm text-on-surface-variant">As demais linhas foram importadas. As linhas abaixo ficaram de fora e podem ser revisadas e reenviadas.</p>}
             <div className="mt-3 grid gap-2 text-sm text-on-surface sm:grid-cols-2">
               <p>Importadas: <strong>{resultado.importadas}</strong></p>
               <p>Conciliadas: <strong>{resultado.conciliadas}</strong></p>
               <p>Valor total: <strong>{moeda.format(resultado.valor_total)}</strong></p>
               <p className="sm:col-span-2">ID do lote: <strong className="break-all">{resultado.lote_id}</strong></p>
             </div>
-            {resultado.erros.length > 0 && <div className="mt-3 text-sm text-alert-red"><p className="font-bold">Erros ({resultado.erros.length})</p><ul className="mt-1 list-inside list-disc">{resultado.erros.map((item, index) => <li key={`${item.linha}-${index}`}>Linha {item.linha}: {item.motivo}</li>)}</ul></div>}
-            <div className="mt-6 flex justify-end">
+            {resultado.erros.length > 0 && <div className="mt-3 text-sm text-alert-red"><p className="font-bold">Linhas não importadas ({resultado.erros.length})</p><ul className="mt-1 list-inside list-disc">{resultado.erros.map((item, index) => <li key={`${item.linha}-${index}`}>Linha {item.linha}: {item.motivo}</li>)}</ul></div>}
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              {resultado.erros.length > 0 && <button type="button" data-testid="migracao-revisar-linhas" onClick={revisarAposImportacao} className="rounded-xl border border-surface-border px-4 py-2.5 text-sm font-bold text-on-surface transition hover:bg-surface">Revisar linhas</button>}
               <button type="button" data-testid="migracao-concluido-fechar" onClick={limparImportacao} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white transition hover:opacity-90">Concluir</button>
             </div>
           </motion.section>
