@@ -576,21 +576,21 @@ export default function Conciliacao() {
       </nav>
       <section hidden={abaAtiva !== 'conciliacao'}>
       <div className="space-y-6 pb-8 text-on-surface">
-      <header className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-        <div>
+      <header className="flex flex-col justify-between gap-5 lg:flex-row lg:flex-wrap lg:items-center">
+        <div className="min-w-0">
           <h1 className="flex items-center gap-3 text-2xl font-black tracking-tight text-on-surface sm:text-3xl">
-            <Landmark className="h-7 w-7 text-primary" />Conciliação Bancária
+            <Landmark className="h-7 w-7 shrink-0 text-primary" />Conciliação Bancária
           </h1>
           <p className="mt-1 text-xs font-bold uppercase tracking-widest text-secondary">Conferência do extrato com os lançamentos do ERP</p>
           <p className="mt-2 text-xs text-on-surface-variant">Leitura do PDF por IA · itens pendentes podem ser lançados no ERP direto desta tela</p>
         </div>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          {seletorConta('min-w-0 sm:min-w-[260px]')}
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row lg:ml-auto">
+          {seletorConta('min-w-0 max-w-full sm:min-w-[260px]')}
           <button
             type="button"
             onClick={() => { setErro(null); setIsImportOpen(true); }}
             disabled={!contaId}
-            className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-sm font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-sm font-bold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Upload className="h-4 w-4" />Importar Extrato
           </button>
