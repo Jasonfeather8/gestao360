@@ -19,6 +19,7 @@ function chavesDasLinhas(linhas: MigracaoLinha[]): ChaveDuplicata[] {
     observacoes: montarObservacoes(linha.descricao, linha.anotacoes),
     categoria_id: linha.categoriaId,
     centro_custo_id: linha.centroCustoId,
+    entidade_id: linha.clienteId,
   }));
 }
 

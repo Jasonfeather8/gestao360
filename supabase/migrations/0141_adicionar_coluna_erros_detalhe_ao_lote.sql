@@ -1,0 +1,1 @@
+ALTER TABLE public.importacoes_dados ADD COLUMN erros_detalhe jsonb NOT NULL DEFAULT '[]'::jsonb

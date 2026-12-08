@@ -619,6 +619,7 @@ export interface ImportacaoDados {
   total_linhas: number;
   importadas: number;
   erros: number;
+  erros_detalhe: { linha: number; motivo: string }[] | null;
   valor_total: number;
   status: string;
   created_at: string;

@@ -150,7 +150,7 @@ export function montarObservacoes(descricao: string, anotacoes: string): string 
 function chaveLinha(linha: MigracaoLinha): string | null {
   if (!linha.contaId || !linha.vencimento || linha.valor === null) return null;
   const observacoes = normalizarChave(montarObservacoes(linha.descricao, linha.anotacoes));
-  return `${linha.contaId}|${linha.vencimento}|${linha.valor.toFixed(2)}|${observacoes}|${linha.categoriaId ?? ''}|${linha.centroCustoId ?? ''}`;
+  return `${linha.contaId}|${linha.vencimento}|${linha.valor.toFixed(2)}|${observacoes}|${linha.categoriaId ?? ''}|${linha.centroCustoId ?? ''}|${linha.clienteId ?? ''}`;
 }
 
 /** Chaves repetidas no arquivo apontam para a primeira linha que as usou. */
@@ -245,9 +245,13 @@ function avaliar(
   const duplicadaNoBanco = duplicados.has(atualizada.linhaOrigem);
   const duplicada = repetida !== null || duplicadaNoBanco;
 
+  // A pendência vem antes do rótulo de duplicidade: uma linha repetida que ainda tem campo
+  // obrigatório faltando (cliente, conta, categoria, centro de custo, vencimento, valor ou
+  // tipo) precisa aparecer como Pendente e ficar fora da importação. Antes ela saía como
+  // "Duplicada", podia ser autorizada em massa e só falhava no banco.
   if (atualizada.statusPlanilha === 'cancelado') atualizada.situacao = 'cancelada';
-  else if (duplicada) atualizada.situacao = 'duplicada';
   else if (pendencias.length > 0) atualizada.situacao = 'pendente';
+  else if (duplicada) atualizada.situacao = 'duplicada';
   else atualizada.situacao = 'pronta';
   atualizada.duplicataAutorizada = duplicada && atualizada.duplicataAutorizada === true;
 

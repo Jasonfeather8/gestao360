@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
-import { CheckCircle2, Clock3, FileSpreadsheet, LoaderCircle, RotateCcw, Search, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, FileSpreadsheet, LoaderCircle, RotateCcw, Search, Upload } from 'lucide-react';
 import { useCategorias, useCentrosCusto, useContas, useDesfazerImportacao, useEntidades, useImportacoesDados } from '../../hooks/useData';
 import { useAuth } from '../../hooks/useAuth';
 import { chavesRepetidas, detectarColunas, importarLinhas, lerPlanilha, LOTES_POR_PAGINA, recalcularLinha, remontarLinhas } from '../../services/migracao';
@@ -20,6 +20,7 @@ const campos: { campo: MigracaoCampo; rotulo: string }[] = [
   { campo: 'ref', rotulo: 'Ref.' }, { campo: 'anotacoes', rotulo: 'Anotações' }, { campo: 'recebido', rotulo: 'Recebido' },
 ];
 const classeCampo = 'rounded-lg border border-surface-border bg-white px-2 py-1.5 text-xs text-on-surface outline-none transition focus-visible:ring-2 focus-visible:ring-primary dark:bg-surface';
+const rotuloStatusLote: Record<string, string> = { concluida: 'Concluída', parcial: 'Parcial — com linhas não importadas', desfeita: 'Desfeita' };
 /** Entram na importação as linhas "Pronta" e as duplicatas autorizadas pelo operador. */
 const podeIncluir = (linha: MigracaoLinha) => linha.situacao === 'pronta'
   || (linha.situacao === 'duplicada' && linha.duplicataAutorizada === true);
@@ -465,7 +466,7 @@ export default function MigracaoDados() {
             <Search aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary" />
           </div>
         </header>
-        {carregandoLotes ? <p className="text-sm text-on-surface-variant">Carregando histórico…</p> : lotes.length === 0 ? <p className="text-sm text-on-surface-variant">{buscaLotesAplicada.length >= 3 ? `Nenhum lote encontrado para "${buscaLotesAplicada}".` : 'Nenhum lote de importação encontrado.'}</p> : <div className="space-y-2">{lotes.map((lote) => <div key={lote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-border p-3"><div className="min-w-48 flex-1"><p className="break-all text-sm font-bold text-on-surface">{lote.arquivo_nome ?? 'Arquivo sem nome'}</p><p className="mt-1 text-xs text-on-surface-variant">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(lote.created_at))} · {lote.importadas} importadas · {lote.erros} erros · {moeda.format(lote.valor_total)}</p><p className="mt-1 text-xs font-bold text-on-surface-variant">Status: {lote.status}</p></div>{podeDesfazer && <button type="button" disabled={lote.status === 'desfeita' || desfazer.isPending} onClick={() => void undo(lote.id)} className="inline-flex items-center gap-2 rounded-lg border border-alert-red/30 px-3 py-2 text-xs font-bold text-alert-red transition hover:bg-alert-red/10 disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw className="h-3.5 w-3.5" />Desfazer</button>}</div>)}</div>}
+        {carregandoLotes ? <p className="text-sm text-on-surface-variant">Carregando histórico…</p> : lotes.length === 0 ? <p className="text-sm text-on-surface-variant">{buscaLotesAplicada.length >= 3 ? `Nenhum lote encontrado para "${buscaLotesAplicada}".` : 'Nenhum lote de importação encontrado.'}</p> : <div className="space-y-2">{lotes.map((lote) => <div key={lote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-border p-3"><div className="min-w-48 flex-1"><p className="break-all text-sm font-bold text-on-surface">{lote.arquivo_nome ?? 'Arquivo sem nome'}</p><p className="mt-1 text-xs text-on-surface-variant">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(lote.created_at))} · {lote.importadas} importadas · {lote.erros} erros · {moeda.format(lote.valor_total)}</p><p className="mt-1 text-xs font-bold text-on-surface-variant">Status: {rotuloStatusLote[lote.status] ?? lote.status}</p>{lote.erros > 0 && lote.erros_detalhe && lote.erros_detalhe.length > 0 && <details data-testid={`lote-erros-${lote.id}`} className="mt-1 text-xs text-alert-red"><summary>Ver motivos dos erros ({lote.erros_detalhe.length})</summary><ul className="mt-1 list-inside list-disc">{lote.erros_detalhe.map((item, index) => <li key={`${item.linha}-${index}`}>Linha {item.linha}: {item.motivo}</li>)}</ul></details>}</div>{podeDesfazer && <button type="button" disabled={lote.status === 'desfeita' || desfazer.isPending} onClick={() => void undo(lote.id)} className="inline-flex items-center gap-2 rounded-lg border border-alert-red/30 px-3 py-2 text-xs font-bold text-alert-red transition hover:bg-alert-red/10 disabled:cursor-not-allowed disabled:opacity-40"><RotateCcw className="h-3.5 w-3.5" />Desfazer</button>}</div>)}</div>}
         {totalLotes > 0 && <footer className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-on-surface-variant">
           <span>Página {paginaLotes + 1} de {totalPaginasLotes} · {totalLotes} lote(s)</span>
           {totalPaginasLotes > 1 && <div className="flex gap-2">
@@ -502,7 +503,9 @@ export default function MigracaoDados() {
             initial={{ opacity: 0, scale: 0.96, y: 12 }} animate={{ opacity: 1, scale: 1, y: 0 }}
             className="w-full max-w-lg rounded-[28px] bg-white p-6 shadow-2xl dark:bg-surface sm:p-8"
           >
-            <h2 id="migracao-concluido-title" className="flex items-center gap-2 text-lg font-black text-bank-truth-green"><CheckCircle2 className="h-5 w-5" />Importação concluída</h2>
+            <h2 id="migracao-concluido-title" className={`flex items-center gap-2 text-lg font-black ${resultado.erros.length > 0 ? 'text-pending-amber' : 'text-bank-truth-green'}`}>
+              {resultado.erros.length > 0 ? <><AlertTriangle className="h-5 w-5" />Importação concluída com {resultado.erros.length} linha(s) não importada(s)</> : <><CheckCircle2 className="h-5 w-5" />Importação concluída</>}
+            </h2>
             <div className="mt-3 grid gap-2 text-sm text-on-surface sm:grid-cols-2">
               <p>Importadas: <strong>{resultado.importadas}</strong></p>
               <p>Conciliadas: <strong>{resultado.conciliadas}</strong></p>

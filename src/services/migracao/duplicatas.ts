@@ -8,6 +8,7 @@ export interface ChaveDuplicata {
   observacoes: string;
   categoria_id?: string | null;
   centro_custo_id?: string | null;
+  entidade_id: string | null;
 }
 
 export interface OrigemDuplicata {
