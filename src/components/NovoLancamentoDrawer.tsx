@@ -1,16 +1,12 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
   Plus,
   AlertCircle,
   CheckCircle2,
-  XCircle,
-  AlertTriangle,
   Clock,
   Loader2,
-  Search,
-  ChevronRight,
   FileText,
   Paperclip,
   TrendingDown,
@@ -27,11 +23,13 @@ import { useUIStore } from '../store/uiStore';
 import { useLancamentos, useLancamento, useEntidades, useCentrosCusto, useCategorias, useContas, useContasSaldos, useLancamentoAnexos, useCategoriasAjuste, useAnexarComprovante } from '../hooks/useData';
 import { useAuth } from '../hooks/useAuth';
 import MoneyInput from './MoneyInput';
+import SearchableSelect from './NovoLancamento/SearchableSelect';
+import ModaisCadastroRapido from './NovoLancamento/ModaisCadastroRapido';
+import ToastsPortal from './NovoLancamento/ToastsPortal';
 import { PrintDocumentSelector } from './printing/PrintDocumentSelector';
 import type { PrintableDocumentData } from './printing/types';
 
 import { supabase } from '@/integrations/supabase/client';
-import Button from './Button';
 import { calculateAdjustmentAmount } from '../utils/adjustments';
 import { descricaoLimiteSaldoNegativo, excedeSaldoDaConta } from '../utils/saldoConta';
 import { mensagemErroNomeDuplicado, podeSalvarNome } from '../utils/validacaoNomes';
@@ -62,137 +60,6 @@ function parseMoney(value: string | number | undefined | null): number {
   const cleanStr = value.toString().replace(/\./g, '').replace(',', '.');
   return parseFloat(cleanStr) || 0;
 }
-
-const SearchableSelect = ({ 
-  label, 
-  value, 
-  onChange, 
-  options, 
-  placeholder, 
-  required,
-  onAddClick,
-  onQuickAddClick,
-  quickAddLabel,
-  disabled
-}: {
-  label: string;
-  value: string;
-  onChange: (val: string) => void;
-  options: { id: string; label: string; sublabel?: string }[];
-  placeholder: string;
-  required?: boolean;
-  onAddClick?: () => void;
-  onQuickAddClick?: () => void;
-  quickAddLabel?: string;
-  disabled?: boolean;
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const filtered = options.filter(o => 
-    o.label.toLowerCase().includes(search.toLowerCase()) || 
-    o.sublabel?.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const selectedOption = options.find(o => o.id === value);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  return (
-    <div className="flex flex-col gap-2 relative" ref={containerRef}>
-      <div className="flex justify-between items-center">
-        <label className="text-[10px] font-black text-secondary uppercase tracking-widest">{label} {required && <span className="text-alert-red">*</span>}</label>
-        <div className="flex gap-3">
-          {onAddClick && (
-            <button
-              type="button"
-              onClick={onAddClick}
-              className="text-[10px] font-black text-primary hover:underline uppercase tracking-widest flex items-center gap-1 z-50 relative"
-            >
-              <Plus className="w-3.5 h-3.5" /> Cadastro Rápido
-            </button>
-          )}
-          {onQuickAddClick && (
-            <button
-              type="button"
-              onClick={onQuickAddClick}
-              className="text-[10px] font-black text-primary hover:underline uppercase tracking-widest flex items-center gap-1 z-50 relative"
-            >
-              <Plus className="w-3.5 h-3.5" /> {quickAddLabel || 'Novo'}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setIsOpen(!isOpen)}
-        className={`w-full h-12 bg-white border-2 border-neutral-200 rounded-xl px-4 flex items-center justify-between text-sm font-bold transition-all shadow-xs ${isOpen ? 'border-primary' : ''}`}
-      >
-        <span className={selectedOption ? 'text-on-surface' : 'text-secondary/50'}>
-          {selectedOption ? selectedOption.label : placeholder}
-        </span>
-        <ChevronRight className={`w-4 h-4 text-secondary transition-transform ${isOpen ? 'rotate-90' : ''}`} />
-      </button>
-
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            className="absolute top-[calc(100%+8px)] left-0 w-full bg-white border-2 border-neutral-100 rounded-2xl shadow-2xl z-[100] overflow-hidden"
-          >
-            <div className="p-3 border-b border-neutral-100 bg-neutral-50">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-                <input
-                  type="text"
-                  autoFocus
-                  placeholder="Pesquisar..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-9 pl-9 pr-3 bg-white border border-neutral-200 rounded-lg text-xs font-bold focus:outline-none focus:border-primary transition-all"
-                />
-              </div>
-            </div>
-            <div className="max-h-60 overflow-y-auto p-1.5 scrollbar-thin">
-              {filtered.length === 0 ? (
-                <div className="py-8 text-center text-[10px] font-black uppercase text-neutral-300">Nenhum resultado</div>
-              ) : (
-                filtered.map(opt => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      onChange(opt.id);
-                      setIsOpen(false);
-                      setSearch('');
-                    }}
-                    className={`w-full p-3 text-left rounded-xl transition-all flex flex-col gap-0.5 ${value === opt.id ? 'bg-primary/5 border border-primary/20' : 'hover:bg-neutral-50 border border-transparent'}`}
-                  >
-                    <span className="text-xs font-black uppercase tracking-tight text-neutral-900">{opt.label}</span>
-                    {opt.sublabel && <span className="text-[9px] font-bold text-neutral-400 uppercase tracking-widest">{opt.sublabel}</span>}
-                  </button>
-                ))
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-};
 
 interface LocalFile {
   name: string;
@@ -1823,117 +1690,9 @@ export default function NovoLancamentoDrawer() {
         )}
       </AnimatePresence>
 
-      {/* Quick Action Modals */}
-      <AnimatePresence>
-        {isQuickCatOpen && (
-          <div key="quick-categoria" className="fixed inset-0 z-[350] flex items-center justify-center p-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsQuickCatOpen(false)} className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-            <motion.form initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} onSubmit={handleQuickCatSubmit} className="bg-white w-full max-w-[400px] rounded-3xl shadow-2xl relative z-10 overflow-hidden">
-              <header className="px-8 py-5 border-b border-neutral-100 flex justify-between items-center"><h3 className="text-xs font-black uppercase tracking-widest text-neutral-900">Nova Categoria</h3><button type="button" onClick={() => setIsQuickCatOpen(false)}><X className="w-5 h-5 text-neutral-400" /></button></header>
-              <div className="p-8 space-y-4">
-                <div className="space-y-2"><label className="text-[10px] font-black uppercase text-neutral-400">Nome</label><input type="text" required value={quickCatName} onChange={(e) => setQuickCatName(e.target.value)} className="w-full h-12 bg-neutral-50 border-2 border-neutral-100 rounded-xl px-4 text-xs font-bold outline-none focus:border-primary" /></div>
-              </div>
-              <footer className="px-8 py-6 border-t border-neutral-100 bg-neutral-50 flex justify-end gap-3">
-                <button type="button" onClick={() => setIsQuickCatOpen(false)} className="px-4 py-2 text-[10px] font-black uppercase text-neutral-500">Cancelar</button>
-                <Button type="submit">Adicionar</Button>
-              </footer>
-            </motion.form>
-          </div>
-        )}
+      <ModaisCadastroRapido isQuickCatOpen={isQuickCatOpen} setIsQuickCatOpen={setIsQuickCatOpen} isQuickCCOpen={isQuickCCOpen} setIsQuickCCOpen={setIsQuickCCOpen} isQuickAccountOpen={isQuickAccountOpen} setIsQuickAccountOpen={setIsQuickAccountOpen} isQuickReasonOpen={isQuickReasonOpen} setIsQuickReasonOpen={setIsQuickReasonOpen} quickCatName={quickCatName} setQuickCatName={setQuickCatName} quickCCName={quickCCName} setQuickCCName={setQuickCCName} quickAccountName={quickAccountName} setQuickAccountName={setQuickAccountName} quickAccountSaldo={quickAccountSaldo} setQuickAccountSaldo={setQuickAccountSaldo} quickReasonName={quickReasonName} setQuickReasonName={setQuickReasonName} quickAddReasonType={quickAddReasonType} onSubmitQuickCat={handleQuickCatSubmit} onSubmitQuickCC={handleQuickCCSubmit} onSubmitQuickAccount={handleQuickAccountSubmit} onSubmitQuickReason={handleQuickReasonSubmit} />
 
-        {isQuickCCOpen && (
-          <div key="quick-centro-custo" className="fixed inset-0 z-[350] flex items-center justify-center p-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsQuickCCOpen(false)} className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-            <motion.form initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} onSubmit={handleQuickCCSubmit} className="bg-white w-full max-w-[400px] rounded-3xl shadow-2xl relative z-10 overflow-hidden">
-              <header className="px-8 py-5 border-b border-neutral-100 flex justify-between items-center"><h3 className="text-xs font-black uppercase tracking-widest text-neutral-900">Novo Centro de Custo</h3><button type="button" onClick={() => setIsQuickCCOpen(false)}><X className="w-5 h-5 text-neutral-400" /></button></header>
-              <div className="p-8 space-y-4">
-                <div className="space-y-2"><label className="text-[10px] font-black uppercase text-neutral-400">Nome</label><input type="text" required value={quickCCName} onChange={(e) => setQuickCCName(e.target.value)} className="w-full h-12 bg-neutral-50 border-2 border-neutral-100 rounded-xl px-4 text-xs font-bold outline-none focus:border-primary" /></div>
-              </div>
-              <footer className="px-8 py-6 border-t border-neutral-100 bg-neutral-50 flex justify-end gap-3">
-                <button type="button" onClick={() => setIsQuickCCOpen(false)} className="px-4 py-2 text-[10px] font-black uppercase text-neutral-500">Cancelar</button>
-                <Button type="submit">Adicionar</Button>
-              </footer>
-            </motion.form>
-          </div>
-        )}
-
-        {isQuickAccountOpen && (
-          <div key="quick-conta" className="fixed inset-0 z-[350] flex items-center justify-center p-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsQuickAccountOpen(false)} className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-            <motion.form initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} onSubmit={handleQuickAccountSubmit} className="bg-white w-full max-w-[400px] rounded-3xl shadow-2xl relative z-10 overflow-hidden">
-              <header className="px-8 py-5 border-b border-neutral-100 flex justify-between items-center"><h3 className="text-xs font-black uppercase tracking-widest text-neutral-900">Nova Conta Bancária</h3><button type="button" onClick={() => setIsQuickAccountOpen(false)}><X className="w-5 h-5 text-neutral-400" /></button></header>
-              <div className="p-8 space-y-4">
-                <div className="space-y-2"><label className="text-[10px] font-black uppercase text-neutral-400">Nome do Banco / Conta</label><input type="text" required value={quickAccountName} onChange={(e) => setQuickAccountName(e.target.value)} className="w-full h-12 bg-neutral-50 border-2 border-neutral-100 rounded-xl px-4 text-xs font-bold outline-none focus:border-primary" /></div>
-                <div className="space-y-2"><label className="text-[10px] font-black uppercase text-neutral-400">Saldo Inicial</label><MoneyInput value={quickAccountSaldo} onChange={setQuickAccountSaldo} className="w-full h-12 bg-neutral-50 border-2 border-neutral-100 rounded-xl px-4 text-xs font-bold outline-none focus:border-primary" /></div>
-              </div>
-              <footer className="px-8 py-6 border-t border-neutral-100 bg-neutral-50 flex justify-end gap-3">
-                <button type="button" onClick={() => setIsQuickAccountOpen(false)} className="px-4 py-2 text-[10px] font-black uppercase text-neutral-500">Cancelar</button>
-                <Button type="submit">Adicionar</Button>
-              </footer>
-            </motion.form>
-          </div>
-        )}
-
-        {isQuickReasonOpen && (
-          <div key="quick-motivo" className="fixed inset-0 z-[350] flex items-center justify-center p-4">
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsQuickReasonOpen(false)} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
-            <motion.form initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} onSubmit={handleQuickReasonSubmit} className="bg-white w-full max-w-[360px] rounded-3xl shadow-2xl relative z-10 overflow-hidden">
-              <header className="px-6 py-4 border-b border-neutral-100 flex justify-between items-center">
-                <h4 className="text-[10px] font-black uppercase tracking-widest text-neutral-900">Novo Motivo de {quickAddReasonType === 'desconto' ? 'Desconto' : 'Acréscimo'}</h4>
-                <button type="button" onClick={() => setIsQuickReasonOpen(false)}><X className="w-4 h-4 text-neutral-400" /></button>
-              </header>
-              <div className="p-6">
-                <div className="space-y-1.5">
-                  <label className="text-[9px] font-black uppercase text-secondary tracking-widest">Nome do Motivo</label>
-                  <input
-                    type="text"
-                    required
-                    autoFocus
-                    value={quickReasonName}
-                    onChange={(e) => setQuickReasonName(e.target.value)}
-                    className="w-full h-11 bg-neutral-50 border-2 border-neutral-100 rounded-xl px-4 text-xs font-bold outline-none focus:border-primary"
-                    placeholder="Ex: Pagamento Antecipado"
-                  />
-                </div>
-              </div>
-              <footer className="px-6 py-4 border-t border-neutral-100 bg-neutral-50 flex justify-end gap-2">
-                <button type="button" onClick={() => setIsQuickReasonOpen(false)} className="px-4 py-2 text-[9px] font-black uppercase text-secondary">Cancelar</button>
-                <button type="submit" className="px-6 py-2 bg-neutral-900 text-white text-[9px] font-black uppercase tracking-widest rounded-lg">Salvar</button>
-              </footer>
-            </motion.form>
-          </div>
-        )}
-      </AnimatePresence>
-
-      {/* Toast Portal */}
-      <div className="fixed bottom-6 right-6 z-[500] flex flex-col gap-3 pointer-events-none select-none max-w-sm w-full">
-        <AnimatePresence>
-          {toasts.map((toast) => (
-            <motion.div
-              key={toast.id}
-              data-testid="toast"
-              initial={{ opacity: 0, x: 100 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 100 }}
-              className={`pointer-events-auto p-4 rounded-2xl border-2 shadow-xl flex items-start gap-4 bg-white transition-all ${
-                toast.type === 'success' ? 'border-emerald-100 bg-emerald-50/20 text-emerald-900' : 
-                toast.type === 'error' ? 'border-alert-red/10 bg-red-50/20 text-alert-red' :
-                'border-amber-100 bg-amber-50/20 text-amber-900'
-              }`}
-            >
-              <div className="shrink-0 mt-1">
-                {toast.type === 'success' && <CheckCircle2 className="w-6 h-6 text-emerald-600" />}
-                {toast.type === 'error' && <XCircle className="w-6 h-6 text-alert-red" />}
-                {toast.type === 'warning' && <AlertTriangle className="w-6 h-6 text-pending-amber" />}
-              </div>
-              <div className="flex-1">
-                <p className="text-[10px] font-black uppercase tracking-widest mb-0.5 opacity-50">{toast.type}</p>
-                <p className="text-xs font-bold leading-tight">{toast.message}</p>
-              </div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
+      <ToastsPortal toasts={toasts} />
     </>
   );
 }

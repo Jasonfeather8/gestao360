@@ -36,19 +36,22 @@ import {
   Link2
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { createPortal } from 'react-dom';
 import { useLancamentos, useContas, useEntidades, useCategorias, useUsuarios, useCentrosCusto, useCategoriasAjuste, useContasSaldos, useSaldosLancamentos, useReordenarExtratoDia, useLancamentoAnexosByIds, useTransferencias, useEstornarTransferencia } from '../hooks/useData';
 import { useAuth } from '../hooks/useAuth';
 import { useUIStore } from '../store/uiStore';
 import { useDragScroll } from '../hooks/useDragScroll';
 import { LancamentoFinanceiro } from '../types';
 import { calculateAdjustmentAmount } from '../utils/adjustments';
-import { motion, AnimatePresence } from 'motion/react';
 import Button from '../components/Button';
-import MultiSelectDropdown from '../components/MultiSelectDropdown';
 import AccountFilterCards from '../components/Lancamentos/AccountFilterCards';
 import LancamentoActionMenu from '../components/Lancamentos/LancamentoActionMenu';
-import FinanceiroStatusFilter from '../components/Lancamentos/FinanceiroStatusFilter';
+import AbasFinanceiroExtrato from '../components/Lancamentos/AbasFinanceiroExtrato';
+import LogsCompletosModal from '../components/Lancamentos/LogsCompletosModal';
+import PainelFiltrosLancamentos from '../components/Lancamentos/PainelFiltrosLancamentos';
+import RelatorioImpressao from '../components/Lancamentos/RelatorioImpressao';
+import EspelhoRolagemExtrato from '../components/Lancamentos/EspelhoRolagemExtrato';
+import EspelhoRolagemFinanceiro from '../components/Lancamentos/EspelhoRolagemFinanceiro';
+import PaginacaoBar from '../components/Lancamentos/PaginacaoBar';
 import ReciboModal from '../components/Lancamentos/ReciboModal';
 import AvrMassaModal from '../components/Lancamentos/AvrMassaModal';
 import AcaoMassaModal, { AcaoMassaAlvo, AcaoMassaIgnorado } from '../components/Lancamentos/AcaoMassaModal';
@@ -128,28 +131,6 @@ export default function Lancamentos({
     setSelectedLancamentoIdsForBatch([]);
     setSearchParams(proximosParametros, { replace: true });
   };
-  const abasFinanceiroExtrato = (
-    <nav aria-label="Abas do Financeiro e do Extrato" className="flex gap-2 border-b border-neutral-100">
-      <button
-        type="button"
-        data-testid="aba-financeiro"
-        aria-current={!isExtratoView ? 'page' : undefined}
-        onClick={() => selecionarAba('financeiro')}
-        className={`border-b-2 px-4 py-3 text-[11px] font-black uppercase tracking-widest transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${!isExtratoView ? 'border-primary text-primary' : 'border-transparent text-neutral-400 hover:text-neutral-700'}`}
-      >
-        Financeiro
-      </button>
-      <button
-        type="button"
-        data-testid="aba-extrato"
-        aria-current={isExtratoView ? 'page' : undefined}
-        onClick={() => selecionarAba('extrato')}
-        className={`border-b-2 px-4 py-3 text-[11px] font-black uppercase tracking-widest transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${isExtratoView ? 'border-primary text-primary' : 'border-transparent text-neutral-400 hover:text-neutral-700'}`}
-      >
-        Extrato
-      </button>
-    </nav>
-  );
 
   // Search State
   const [searchTerm, setSearchTerm] = useState('');
@@ -603,41 +584,6 @@ export default function Lancamentos({
     );
   };
 
-  // Painel de logs do título, aberto pelo link "Ver logs completo" da coluna Entidade.
-  // É compartilhado pelas abas Financeiro e Extrato.
-  const modalLogsCompletos = (
-    <AnimatePresence>
-      {selectedLogItem && (
-        <div className="fixed inset-0 z-[500] flex items-center justify-center p-4">
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSelectedLogItem(null)} className="absolute inset-0 bg-neutral-900/60 backdrop-blur-sm" />
-          <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="relative z-10 w-full max-w-[560px] max-h-[80vh] bg-white rounded-3xl shadow-2xl overflow-hidden">
-            <header className="px-6 py-5 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/70">
-              <div>
-                <h3 className="text-xs font-black uppercase tracking-widest text-neutral-900">Logs completos</h3>
-                <p className="text-[9px] font-bold uppercase tracking-widest text-secondary mt-1">Registro {selectedLogItem.codigo_sequencial || selectedLogItem.id}</p>
-              </div>
-              <button type="button" aria-label="Fechar logs" onClick={() => setSelectedLogItem(null)} className="p-2 rounded-xl hover:bg-neutral-200"><X className="w-5 h-5 text-secondary" /></button>
-            </header>
-            <div className="p-6 max-h-[60vh] overflow-y-auto space-y-2">
-              {(selectedLogItem.observacoes || 'Sem logs registrados.')
-                .replace(/\\n/g, '\n')
-                .split(/\r?\n/)
-                .map(log => log.trim())
-                .filter(Boolean)
-                .map((log, index) => (
-                  <div key={`${selectedLogItem.id}-log-${index}`} className="flex items-start gap-3 rounded-xl border border-neutral-100 bg-neutral-50/70 px-4 py-3">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-neutral-200 text-[8px] font-black text-neutral-500">
-                      {index + 1}
-                    </span>
-                    <p className="min-w-0 whitespace-pre-wrap break-words text-xs leading-relaxed font-bold text-neutral-700">{log}</p>
-                  </div>
-                ))}
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
-  );
 
   const getTransferenciaContasLabel = (item: LancamentoFinanceiro): string => {
     const transferencia = item.transferencia_id ? transferenciasById.get(item.transferencia_id) : undefined;
@@ -1149,433 +1095,7 @@ export default function Lancamentos({
     );
   };
 
-  const painelEFiltros = (
-    <>
-      {isFilterPanelOpen && (
-        <div className="bg-white border-2 border-neutral-100 p-5 rounded-3xl shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-[11px] font-black uppercase tracking-[0.2em] text-neutral-900">Filtros adicionais</h2>
-              <p className="text-[9px] font-bold uppercase tracking-widest text-neutral-400 mt-1">Refine sua busca no histórico</p>
-            </div>
-            <div className="flex items-center gap-3">
-              {hasActiveFilters && <span className="text-[9px] font-black uppercase tracking-widest text-primary">Filtros ativos</span>}
-              <button
-                type="button"
-                onClick={clearFiltersShortcut}
-                className="text-[9px] font-black uppercase tracking-widest text-neutral-400 hover:text-neutral-900 transition-colors"
-              >
-                Limpar filtros
-              </button>
-              <button
-                type="button"
-                data-testid="hide-filters"
-                onClick={() => { setIsFilterPanelOpen(false); setCurrentPage(1); }}
-                className="h-9 px-3 rounded-lg border border-neutral-200 text-[9px] font-black uppercase tracking-widest text-secondary hover:border-primary hover:text-primary transition-all"
-              >
-                Ocultar filtros
-              </button>
-            </div>
-          </div>
 
-          <div className={isFinanceiroView || isExtratoView ? 'grid grid-cols-1 md:grid-cols-2 gap-4' : 'grid grid-cols-1 gap-4'}>
-            {typeOverride !== 'entrada' && typeOverride !== 'saida' && (
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary flex items-center gap-2">
-                  <Receipt className="w-4 h-4" /> Natureza do Fluxo
-                </label>
-                <div className="flex bg-neutral-100 p-1 rounded-xl h-11">
-                  <button type="button" onClick={() => setTypeFilter([])} className={`flex-1 rounded-lg text-[10px] font-black uppercase transition-all ${typeFilter.length === 0 ? 'bg-white text-primary shadow-sm' : 'text-neutral-400'}`}>Todos</button>
-                  <button type="button" onClick={() => setTypeFilter(current => current.includes('entrada') ? current.filter(value => value !== 'entrada') : [...current, 'entrada'])} className={`flex-1 rounded-lg text-[10px] font-black uppercase transition-all ${typeFilter.includes('entrada') ? 'bg-white text-bank-truth-green shadow-sm' : 'text-neutral-400'}`}>Entradas</button>
-                  <button type="button" onClick={() => setTypeFilter(current => current.includes('saida') ? current.filter(value => value !== 'saida') : [...current, 'saida'])} className={`flex-1 rounded-lg text-[10px] font-black uppercase transition-all ${typeFilter.includes('saida') ? 'bg-white text-alert-red shadow-sm' : 'text-neutral-400'}`}>Saídas</button>
-                </div>
-              </div>
-            )}
-
-            {isFinanceiroView && !isExtratoView ? (
-              <FinanceiroStatusFilter
-                value={statusPagamento}
-                onChange={setStatusPagamento}
-                filters={financeiroStatusFilters}
-              />
-            ) : !isExtratoView ? (
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary flex items-center gap-2">
-                  <CreditCard className="w-4 h-4" /> Status de Pagamento
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(typeOverride === 'entrada' || typeOverride === 'saida'
-                    ? [
-                        { id: 'all', label: 'Todos' },
-                        { id: 'atrasadas', label: 'Atrasadas' },
-                        { id: 'aberto', label: 'À Vencer' },
-                      ]
-                    : [
-                        { id: 'all', label: 'Todos' },
-                        { id: 'pago', label: 'Liquidados' },
-                        { id: 'aberto', label: 'Contas em Aberto' },
-                        { id: 'atrasadas', label: 'Atrasadas' },
-                        { id: 'quitação_pendente', label: 'Pend. Gestor' },
-                        { id: 'bpi', label: 'BPI (Inatividade)' },
-                      ]).map(opt => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      data-testid={`status-filter-${opt.id}`}
-                      onClick={() => opt.id === 'all'
-                        ? setStatusPagamento([])
-                        : setStatusPagamento(current => current.includes(opt.id) ? current.filter(value => value !== opt.id) : [...current, opt.id])}
-                      className={`px-3 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border-2 transition-all text-left flex items-center justify-between ${
-                        (opt.id === 'all' ? statusPagamento.length === 0 : statusPagamento.includes(opt.id)) ? 'border-primary bg-primary/5 text-primary' : 'border-neutral-100 bg-neutral-50 text-secondary hover:border-neutral-200'
-                      }`}
-                    >
-                      {opt.label}
-                      {((opt.id === 'all' && statusPagamento.length === 0) || (opt.id !== 'all' && statusPagamento.includes(opt.id))) && <div className="w-2 h-2 bg-primary rounded-full shrink-0" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          <div className={isExtratoView ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : isFinanceiroView ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4' : 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4'}>
-            {role !== 'colaborador' && (
-              <div className="space-y-2" data-testid="filter-responsavel">
-                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary flex items-center gap-2">
-                  <User className="w-4 h-4" /> Responsável
-                </label>
-                <MultiSelectDropdown
-                  value={authorIdFilter}
-                  onChange={setAuthorIdIdFilter}
-                  allLabel="Todos os Usuários"
-                  options={usuarios.map(u => ({ id: u.id, label: u.nome || u.email }))}
-                />
-              </div>
-            )}
-
-            <div className="space-y-2" data-testid="filter-categoria">
-              <label className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary flex items-center gap-2">
-                <Tag className="w-4 h-4" /> Categoria
-              </label>
-              <MultiSelectDropdown
-                value={categoryIdFilter}
-                onChange={setCategoryIdFilter}
-                allLabel="Todas as Categorias"
-                options={categorias.map(c => ({ id: c.id, label: c.nome }))}
-              />
-            </div>
-
-            {!isExtratoView && (
-              <div className="space-y-2" data-testid="filter-conta">
-                <label className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary flex items-center gap-2">
-                  <CreditCard className="w-4 h-4" /> Conta Bancária
-                </label>
-                <MultiSelectDropdown
-                  value={contaIdFilter}
-                  onChange={setContaIdFilter}
-                  allLabel="Todas as Contas"
-                  options={activeContas.map(c => ({ id: c.id, label: c.nome_banco || c.nome }))}
-                />
-              </div>
-            )}
-
-            <div className="space-y-2" data-testid="filter-centro-custo">
-              <label className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary flex items-center gap-2">
-                <Layers className="w-4 h-4" /> Centro de Custo
-              </label>
-              <MultiSelectDropdown
-                value={centroCustoIdFilter}
-                onChange={setCentroCustoIdFilter}
-                allLabel="Todos os Centros"
-                options={centrosCusto.filter((cc: any) => cc.status !== 'excluido').map(cc => ({ id: cc.id, label: cc.nome }))}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="bg-white border-2 border-neutral-100 p-4 rounded-3xl flex flex-col lg:flex-row gap-4 shadow-sm items-center">
-        <button
-          type="button"
-          data-testid="toggle-filters"
-          onClick={() => setIsFilterPanelOpen(prev => !prev)}
-          title={isFilterPanelOpen ? 'Ocultar filtros' : 'Mostrar filtros'}
-          className={`h-12 w-12 flex items-center justify-center rounded-xl border-2 transition-all relative shrink-0 ${
-            hasActiveFilters ? 'border-primary bg-primary/5 text-primary shadow-sm' : 'border-neutral-100 text-neutral-400 hover:border-neutral-200'
-          }`}
-        >
-          <Filter className="w-5 h-5" />
-          {hasActiveFilters && <div className="absolute top-2 right-2 w-2 h-2 bg-primary rounded-full ring-2 ring-white" />}
-        </button>
-
-        <div className="flex gap-3 w-full lg:w-auto">
-          <div className="relative w-32 shrink-0">
-            <FileText className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-neutral-300" />
-            <input
-              type="text"
-              placeholder="Cód. Doc"
-              value={docSearchTerm}
-              onChange={(e) => setDocSearchTerm(e.target.value)}
-              className="w-full h-12 pl-10 pr-4 bg-neutral-50 border-2 border-neutral-100 rounded-2xl text-xs font-bold focus:border-primary outline-none transition-all"
-            />
-          </div>
-          
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-neutral-300" />
-            <input
-              type="text"
-              placeholder="Pesquisar por entidade ou observação..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-12 pl-12 pr-4 bg-neutral-50 border-2 border-neutral-100 rounded-2xl text-xs font-bold focus:border-primary outline-none transition-all"
-            />
-          </div>
-        </div>
-
-        {(isFinanceiroView || isExtratoView) && (
-          <button
-            type="button"
-            onClick={() => {
-              setTransferenciasOnly(current => !current);
-              setSelectedLancamentoIdsForBatch([]);
-              setCurrentPage(1);
-            }}
-            className={`px-4 py-2.5 rounded-xl text-[9px] font-black uppercase tracking-widest border-2 transition-all shrink-0 ${
-              transferenciasOnly
-                ? 'border-primary bg-primary/5 text-primary'
-                : 'border-neutral-100 bg-neutral-50 text-secondary'
-            }`}
-          >
-            Transferências
-          </button>
-        )}
-
-        <div className="flex items-center gap-3 w-full lg:w-auto">
-          <select
-            data-testid="date-preset"
-            value={datePreset}
-            onChange={(e) => handlePresetChange(e.target.value as '15' | '30' | '90' | 'custom')}
-            className="h-12 bg-neutral-100 border-none rounded-xl px-3 text-[9px] font-black uppercase tracking-tighter text-neutral-600 outline-none shrink-0"
-          >
-            <option value="15">15 dias</option>
-            <option value="30">30 dias</option>
-            <option value="90">90 dias</option>
-            <option value="custom">Personalizado</option>
-          </select>
-
-          <div className={`flex bg-neutral-100 p-1 rounded-xl h-12 transition-all ${datePreset === 'custom' ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
-            <input
-              type="date"
-              data-testid="date-start"
-              value={startDate}
-              onChange={(e) => { setStartDate(e.target.value); setDatePreset('custom'); setDateFilterActive(true); }}
-              className="bg-transparent border-none text-[10px] font-black uppercase px-2 outline-none"
-            />
-            <div className="w-px h-4 bg-neutral-200 self-center" />
-            <input
-              type="date"
-              data-testid="date-end"
-              value={endDate}
-              onChange={(e) => { setEndDate(e.target.value); setDatePreset('custom'); setDateFilterActive(true); }}
-              className="bg-transparent border-none text-[10px] font-black uppercase px-2 outline-none"
-            />
-          </div>
-
-          <select
-            data-testid="page-size"
-            value={pageSize}
-            onChange={(event) => {
-              const value = event.target.value;
-              const nextPageSize: 50 | 100 | 'all' = value === 'all' ? 'all' : value === '100' ? 100 : 50;
-              setPageSize(nextPageSize);
-              setCurrentPage(1);
-              setSelectedLancamentoIdsForBatch([]);
-            }}
-            className="h-10 rounded-xl border-2 border-neutral-100 bg-white px-3 text-[10px] font-bold uppercase tracking-widest text-neutral-500 outline-none transition-all hover:bg-neutral-50"
-          >
-            <option value="50">50 títulos</option>
-            <option value="100">100 títulos</option>
-            <option value="all">Todos</option>
-          </select>
-
-        </div>
-      </div>
-    </>
-  );
-
-  // Documento de impressão da seleção: o mesmo relatório é usado pelas abas Financeiro e
-  // Extrato e pelas telas de Pagar/Receber, cada uma com o seu título e o seu resumo.
-  // Fica em um portal no <body>, fora da casca do app (posicionada e com overflow hidden),
-  // senão o conteúdo que passa da altura da tela é recortado na impressão.
-  const relatorioImpressao = createPortal(
-    (
-        <div className="lancamentos-print-report" aria-label="Relatório dos lançamentos selecionados">
-          <div className="lancamentos-print-report__sheet">
-            <header className="lancamentos-print-report__header">
-              <div>
-                <h1>{isExtratoView ? 'Extrato' : (titleOverride || 'Financeiro')}</h1>
-                <p>Relatório dos lançamentos selecionados</p>
-              </div>
-              <div className="lancamentos-print-report__meta">
-                <strong>Emissão: {new Date().toLocaleDateString('pt-BR')}</strong>
-                <span>{selectedPrintLancamentos.length} lançamento{selectedPrintLancamentos.length === 1 ? '' : 's'}</span>
-              </div>
-            </header>
-
-            <section className="lancamentos-print-report__summary" aria-label="Resultado do cálculo">
-              <strong>Resultado do cálculo</strong>
-              {isOperationalView ? (
-                <div className="lancamentos-print-report__grid lancamentos-print-report__grid--operational-summary">
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Valor documento original</span><span className="lancamentos-print-report__value">{valueFormatter(operationalTotals.valorDocOriginal)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Valor parcela original</span><span className="lancamentos-print-report__value">{valueFormatter(operationalTotals.valorParcOriginal)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Desconto</span><span className="lancamentos-print-report__value">{valueFormatter(operationalTotals.desconto)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Acréscimo</span><span className="lancamentos-print-report__value">{valueFormatter(operationalTotals.acrescimo)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Valor pago</span><span className="lancamentos-print-report__value">{valueFormatter(operationalTotals.valorPago)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">A pagar</span><span className="lancamentos-print-report__value">{valueFormatter(operationalTotals.aPagar)}</span></div>
-                </div>
-              ) : (
-                <div className="lancamentos-print-report__grid lancamentos-print-report__grid--financial-summary">
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Valor previsto</span><span className="lancamentos-print-report__value">{valueFormatter(printTotals.valorPrevisto)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Desconto</span><span className="lancamentos-print-report__value">{valueFormatter(printTotals.desconto)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Acréscimo</span><span className="lancamentos-print-report__value">{valueFormatter(printTotals.acrescimo)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Valor exibido</span><span className="lancamentos-print-report__value">{valueFormatter(printTotals.liquido)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Entradas</span><span className="lancamentos-print-report__value">{valueFormatter(totaisDaSelecao.entradas)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Saídas</span><span className="lancamentos-print-report__value">{valueFormatter(totaisDaSelecao.saidas)}</span></div>
-                  <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number"><span className="lancamentos-print-report__label">Valor líquido exibido</span><span className="lancamentos-print-report__value">{valueFormatter(totaisDaSelecao.liquido)}</span></div>
-                </div>
-              )}
-            </section>
-
-            {isOperationalView ? (
-              <section className="lancamentos-print-report__items" aria-label="Lançamentos operacionais">
-                {selectedPrintLancamentos.map(item => (
-                  <article className="lancamentos-print-report__item" key={`print-${item.id}`}>
-                    <section className="lancamentos-print-report__block">
-                      <h2>Identificação</h2>
-                      <div className="lancamentos-print-report__grid lancamentos-print-report__grid--operational-identification">
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Documento</span>
-                          <span className="lancamentos-print-report__value">{item.codigo_sequencial ? `${item.codigo_sequencial}${item.numero_parcela ? `-${item.numero_parcela}` : ''}` : '-'}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Entidade</span>
-                          <span className="lancamentos-print-report__value">{entidades.find(entidade => entidade.id === item.entidade_id)?.nome_razao_social || 'N/A'}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Vencimento / referência</span>
-                          <span className="lancamentos-print-report__value">
-                            {formatPrintDate(item.data_vencimento)}
-                            <small>{getDaysOverdue(item.data_vencimento) > 0 ? `${getDaysOverdue(item.data_vencimento)} dia(s)` : getDaysOverdue(item.data_vencimento) === 0 ? 'Hoje' : '-'}</small>
-                          </span>
-                        </div>
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Data do documento</span>
-                          <span className="lancamentos-print-report__value">{formatPrintDate(item.data_emissao)}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Status</span>
-                          <span className="lancamentos-print-report__value">{getPrintStatus(item)}</span>
-                        </div>
-                      </div>
-                    </section>
-
-                    <section className="lancamentos-print-report__block">
-                      <h2>Memória do cálculo</h2>
-                      <div className="lancamentos-print-report__grid lancamentos-print-report__grid--operational-values">
-                        <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number">
-                          <span className="lancamentos-print-report__label">Valor documento original</span>
-                          <span className="lancamentos-print-report__value">{valueFormatter(item.valor_original || item.valor_previsto)}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number">
-                          <span className="lancamentos-print-report__label">Valor parcela original</span>
-                          <span className="lancamentos-print-report__value">{valueFormatter(item.valor_previsto)}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number">
-                          <span className="lancamentos-print-report__label">Desconto</span>
-                          <span className="lancamentos-print-report__value">{valueFormatter(calculateAdjustmentAmount(item.desconto_valor, item.desconto_tipo, item.valor_previsto))}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number">
-                          <span className="lancamentos-print-report__label">Acréscimo</span>
-                          <span className="lancamentos-print-report__value">{valueFormatter(calculateAdjustmentAmount(item.acrescimo_valor, item.acrescimo_tipo, item.valor_previsto))}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number">
-                          <span className="lancamentos-print-report__label">Valor pago</span>
-                          <span className="lancamentos-print-report__value">{valueFormatter(item.valor_recebido || 0)}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number">
-                          <span className="lancamentos-print-report__label">A pagar</span>
-                          <span className="lancamentos-print-report__value">{valueFormatter(getSaldoAPagar(item))}</span>
-                        </div>
-                      </div>
-                    </section>
-                  </article>
-                ))}
-              </section>
-            ) : (
-              <section className="lancamentos-print-report__items" aria-label="Lançamentos financeiros">
-                {selectedPrintLancamentos.map(item => (
-                  <article className="lancamentos-print-report__item" key={`print-${item.id}`}>
-                    <section className="lancamentos-print-report__block">
-                      <h2>Identificação</h2>
-                      <div className="lancamentos-print-report__grid lancamentos-print-report__grid--financial-identification">
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Documento</span>
-                          <span className="lancamentos-print-report__value">{item.codigo_sequencial ? `${item.codigo_sequencial}${item.numero_parcela ? `-${item.numero_parcela}` : ''}` : '-'}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Fluxo</span>
-                          <span className="lancamentos-print-report__value">{rotuloFluxoImpressao(item)}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Entidade</span>
-                          <span className="lancamentos-print-report__value">{rotuloEntidadeImpressao(item)}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Vencimento</span>
-                          <span className="lancamentos-print-report__value">{formatPrintDate(item.data_vencimento)}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Pagamento</span>
-                          <span className="lancamentos-print-report__value">{formatPrintDate(item.data_pagamento)}</span>
-                        </div>
-                      </div>
-                    </section>
-
-                    <section className="lancamentos-print-report__block">
-                      <h2>Valores</h2>
-                      <div className="lancamentos-print-report__grid lancamentos-print-report__grid--financial-values">
-                        <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number">
-                          <span className="lancamentos-print-report__label">Valor previsto</span>
-                          <span className="lancamentos-print-report__value">{valueFormatter(item.valor_previsto)}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number">
-                          <span className="lancamentos-print-report__label">Desconto</span>
-                          <span className="lancamentos-print-report__value">{valueFormatter(calculateAdjustmentAmount(item.desconto_valor, item.desconto_tipo, item.valor_previsto))}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number">
-                          <span className="lancamentos-print-report__label">Acréscimo</span>
-                          <span className="lancamentos-print-report__value">{valueFormatter(calculateAdjustmentAmount(item.acrescimo_valor, item.acrescimo_tipo, item.valor_previsto))}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell lancamentos-print-report__cell--number">
-                          <span className="lancamentos-print-report__label">Valor exibido</span>
-                          <span className="lancamentos-print-report__value">{valueFormatter(getValorLiquido(item))}</span>
-                        </div>
-                        <div className="lancamentos-print-report__cell">
-                          <span className="lancamentos-print-report__label">Status</span>
-                          <span className="lancamentos-print-report__value">{getPrintStatus(item)}</span>
-                        </div>
-                      </div>
-                    </section>
-                  </article>
-                ))}
-              </section>
-            )}
-
-          </div>
-        </div>
-    ),
-    document.body,
-  );
 
   // Painel do AVR em massa: Master e Gerente, alimentado pela seleção da lista
   // (Financeiro, Extrato, Pagar e Receber). Fica em portal, então pode ser renderizado
@@ -1615,7 +1135,7 @@ export default function Lancamentos({
       <div className="lancamentos-page space-y-6 animate-fade-in" onClick={() => setActiveMenuId(null)}>
         {modalAvrMassa}
         {modalAcaoMassa}
-        {abasFinanceiroExtrato}
+        <AbasFinanceiroExtrato isFinanceiroView={isFinanceiroView} isExtratoView={isExtratoView} selecionarAba={selecionarAba} />
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -1724,7 +1244,7 @@ export default function Lancamentos({
           </button>
         </div>
 
-        {painelEFiltros}
+        <PainelFiltrosLancamentos isFilterPanelOpen={isFilterPanelOpen} hasActiveFilters={hasActiveFilters} clearFiltersShortcut={clearFiltersShortcut} setIsFilterPanelOpen={setIsFilterPanelOpen} setCurrentPage={setCurrentPage} isFinanceiroView={isFinanceiroView} isExtratoView={isExtratoView} typeOverride={typeOverride} typeFilter={typeFilter} setTypeFilter={setTypeFilter} statusPagamento={statusPagamento} setStatusPagamento={setStatusPagamento} financeiroStatusFilters={financeiroStatusFilters} role={role} authorIdFilter={authorIdFilter} setAuthorIdIdFilter={setAuthorIdIdFilter} usuarios={usuarios} categoryIdFilter={categoryIdFilter} setCategoryIdFilter={setCategoryIdFilter} categorias={categorias} contaIdFilter={contaIdFilter} setContaIdFilter={setContaIdFilter} activeContas={activeContas} centroCustoIdFilter={centroCustoIdFilter} setCentroCustoIdFilter={setCentroCustoIdFilter} centrosCusto={centrosCusto} docSearchTerm={docSearchTerm} setDocSearchTerm={setDocSearchTerm} searchTerm={searchTerm} setSearchTerm={setSearchTerm} setTransferenciasOnly={setTransferenciasOnly} setSelectedLancamentoIdsForBatch={setSelectedLancamentoIdsForBatch} transferenciasOnly={transferenciasOnly} datePreset={datePreset} handlePresetChange={handlePresetChange} startDate={startDate} setStartDate={setStartDate} setDatePreset={setDatePreset} setDateFilterActive={setDateFilterActive} endDate={endDate} setEndDate={setEndDate} pageSize={pageSize} setPageSize={setPageSize} />
 
         <AccountFilterCards
           accounts={accountCardsData}
@@ -1913,15 +1433,7 @@ export default function Lancamentos({
           )}
           </div>
 
-          {/* Barra de rolagem horizontal fixa: fica presa no rodapé da tela para não ser
-              preciso descer a lista inteira só para andar para o lado. */}
-          <div
-            ref={extratoMirrorRef}
-            className="sticky bottom-0 z-[60] overflow-x-auto scrollbar-thin bg-neutral-50 border-y border-neutral-200 flex h-5"
-            style={{ marginBottom: '-1px' }}
-          >
-            <div className="h-full shrink-0" style={{ width: `${Math.max(extratoLargura, 1)}px` }} />
-          </div>
+          <EspelhoRolagemExtrato extratoMirrorRef={extratoMirrorRef} extratoLargura={extratoLargura} />
 
           {!isLoading && allLancamentos.length > 0 && (
             <p className="px-5 md:px-8 py-3 text-[9px] font-bold uppercase tracking-wider text-neutral-400">
@@ -1998,8 +1510,8 @@ export default function Lancamentos({
           </div>
         )}
 
-        {relatorioImpressao}
-        {modalLogsCompletos}
+        <RelatorioImpressao isExtratoView={isExtratoView} titleOverride={titleOverride} selectedPrintLancamentos={selectedPrintLancamentos} isOperationalView={isOperationalView} operationalTotals={operationalTotals} valueFormatter={valueFormatter} printTotals={printTotals} totaisDaSelecao={totaisDaSelecao} entidades={entidades} formatPrintDate={formatPrintDate} getDaysOverdue={getDaysOverdue} getPrintStatus={getPrintStatus} getSaldoAPagar={getSaldoAPagar} rotuloFluxoImpressao={rotuloFluxoImpressao} rotuloEntidadeImpressao={rotuloEntidadeImpressao} getValorLiquido={getValorLiquido} />
+        <LogsCompletosModal item={selectedLogItem} onFechar={() => setSelectedLogItem(null)} />
       </div>
     );
   }
@@ -2008,7 +1520,7 @@ export default function Lancamentos({
     <div className="lancamentos-page space-y-6 animate-fade-in" onClick={() => setActiveMenuId(null)}>
       {modalAvrMassa}
       {modalAcaoMassa}
-      {isFinanceiroView && abasFinanceiroExtrato}
+      {isFinanceiroView && <AbasFinanceiroExtrato isFinanceiroView={isFinanceiroView} isExtratoView={isExtratoView} selecionarAba={selecionarAba} />}
 
       <AccountFilterCards
         accounts={accountCardsData}
@@ -2105,7 +1617,7 @@ export default function Lancamentos({
         </div>
       </div>
 
-      {painelEFiltros}
+      <PainelFiltrosLancamentos isFilterPanelOpen={isFilterPanelOpen} hasActiveFilters={hasActiveFilters} clearFiltersShortcut={clearFiltersShortcut} setIsFilterPanelOpen={setIsFilterPanelOpen} setCurrentPage={setCurrentPage} isFinanceiroView={isFinanceiroView} isExtratoView={isExtratoView} typeOverride={typeOverride} typeFilter={typeFilter} setTypeFilter={setTypeFilter} statusPagamento={statusPagamento} setStatusPagamento={setStatusPagamento} financeiroStatusFilters={financeiroStatusFilters} role={role} authorIdFilter={authorIdFilter} setAuthorIdIdFilter={setAuthorIdIdFilter} usuarios={usuarios} categoryIdFilter={categoryIdFilter} setCategoryIdFilter={setCategoryIdFilter} categorias={categorias} contaIdFilter={contaIdFilter} setContaIdFilter={setContaIdFilter} activeContas={activeContas} centroCustoIdFilter={centroCustoIdFilter} setCentroCustoIdFilter={setCentroCustoIdFilter} centrosCusto={centrosCusto} docSearchTerm={docSearchTerm} setDocSearchTerm={setDocSearchTerm} searchTerm={searchTerm} setSearchTerm={setSearchTerm} setTransferenciasOnly={setTransferenciasOnly} setSelectedLancamentoIdsForBatch={setSelectedLancamentoIdsForBatch} transferenciasOnly={transferenciasOnly} datePreset={datePreset} handlePresetChange={handlePresetChange} startDate={startDate} setStartDate={setStartDate} setDatePreset={setDatePreset} setDateFilterActive={setDateFilterActive} endDate={endDate} setEndDate={setEndDate} pageSize={pageSize} setPageSize={setPageSize} />
 
       <div className="bg-white border-2 border-neutral-100 rounded-[32px] shadow-sm relative">
         <div
@@ -2416,122 +1928,9 @@ export default function Lancamentos({
           </table>
         </div>
 
-        {/* Floating Horizontal Scrollbar Mirror - Stays fixed at viewport bottom */}
-        <div
-          ref={mirrorScrollRef}
-          className={
-            selectedPrintLancamentos.length > 0
-              ? 'sticky bottom-0 z-[60] overflow-x-auto scrollbar-thin bg-neutral-50 border-y-2 border-neutral-200 shadow-[0_-2px_6px_rgba(0,0,0,0.08)] flex min-h-[52px]'
-              : 'sticky bottom-0 z-[60] overflow-x-auto scrollbar-thin bg-neutral-50 border-y border-neutral-200 flex h-5'
-          }
-          style={{ marginBottom: '-1px' }}
-        >
-          {selectedPrintLancamentos.length > 0 ? (
-            <div
-              className="grid min-w-[1200px] shrink-0 text-left"
-              style={{
-                width: mirrorGridWidth,
-                gridTemplateColumns: mirrorGridTemplateColumns
-              }}
-            >
-              {isOperationalView ? (
-                <>
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4 font-black uppercase tracking-widest text-neutral-900">TOTAL</div>
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4 text-right font-black font-mono text-xs text-neutral-900">
-                    {valueFormatter(operationalTotals.valorDocOriginal)}
-                  </div>
-                  <div className={`py-3 px-4 text-right font-black font-mono text-xs ${typeOverride === 'entrada' ? 'text-bank-truth-green' : 'text-neutral-950'}`}>
-                    {valueFormatter(operationalTotals.valorParcOriginal)}
-                  </div>
-                  <div className="py-3 px-4 text-right font-black font-mono text-xs text-neutral-900">
-                    {valueFormatter(operationalTotals.desconto)}
-                  </div>
-                  <div className="py-3 px-4 text-right font-black font-mono text-xs text-neutral-900">
-                    {valueFormatter(operationalTotals.acrescimo)}
-                  </div>
-                  <div className="py-3 px-4 text-right font-black font-mono text-xs text-neutral-900">
-                    {valueFormatter(operationalTotals.valorPago)}
-                  </div>
-                  <div className={`py-3 px-4 text-right font-black font-mono text-xs ${typeOverride === 'entrada' ? 'text-bank-truth-green' : 'text-neutral-950'}`}>
-                    {valueFormatter(operationalTotals.aPagar)}
-                  </div>
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-3" />
-                  <div className="py-3 px-4" />
-                </>
-              ) : (
-                <>
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4 font-black uppercase tracking-widest text-neutral-900">TOTAL</div>
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4 text-right font-black font-mono text-xs text-neutral-900">
-                    {valueFormatter(printTotals.liquido)}
-                  </div>
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-4" />
-                  <div className="py-3 px-3" />
-                  <div className="py-3 px-4" />
-                </>
-              )}
-            </div>
-          ) : (
-            <div style={{ width: tableWidth, height: 1 }} className="shrink-0" />
-          )}
-        </div>
+        <EspelhoRolagemFinanceiro mirrorScrollRef={mirrorScrollRef} selectedPrintLancamentos={selectedPrintLancamentos} mirrorGridWidth={mirrorGridWidth} mirrorGridTemplateColumns={mirrorGridTemplateColumns} isOperationalView={isOperationalView} operationalTotals={operationalTotals} printTotals={printTotals} valueFormatter={valueFormatter} typeOverride={typeOverride} tableWidth={tableWidth} />
 
-        {/* Pagination Bar */}
-        <div className="bg-neutral-50/50 px-8 py-4 border-t border-neutral-100 flex items-center justify-between rounded-b-[32px]">
-          <span className="text-neutral-400 font-bold text-[9px] uppercase tracking-widest">
-            Exibindo {displayedLancamentos.length} de {totalCount} registros
-          </span>
-
-          <div className="flex items-center gap-2">
-            {pageSize !== 'all' && (
-              <>
-                <button
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage(prev => prev - 1)}
-                  className="h-10 px-4 rounded-xl border-2 border-neutral-100 text-neutral-500 font-bold hover:bg-neutral-50 disabled:opacity-50 text-[10px] uppercase tracking-widest transition-all"
-                >
-                  Anterior
-                </button>
-                <div className="flex gap-1">
-                  {pageWindowStart > 1 && <span className="flex items-end pb-2 text-neutral-400">...</span>}
-                  {visiblePages.map(pageNum => (
-                    <button
-                      key={pageNum}
-                      onClick={() => setCurrentPage(pageNum)}
-                      className={`w-10 h-10 rounded-xl text-[10px] font-black transition-all ${
-                        currentPage === pageNum
-                          ? 'bg-neutral-900 text-white shadow-md'
-                          : 'border-2 border-neutral-100 text-neutral-400 hover:bg-neutral-50'
-                      }`}
-                    >
-                      {pageNum}
-                    </button>
-                  ))}
-                  {pageWindowStart + visiblePages.length - 1 < totalPages && <span className="flex items-end pb-2 text-neutral-400">...</span>}
-                </div>
-                <button
-                  disabled={currentPage === totalPages}
-                  onClick={() => setCurrentPage(prev => prev + 1)}
-                  className="h-10 px-4 rounded-xl border-2 border-neutral-100 text-neutral-500 font-bold hover:bg-neutral-50 disabled:opacity-50 text-[10px] uppercase tracking-widest transition-all"
-                >
-                  Próximo
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+        <PaginacaoBar displayedLancamentos={displayedLancamentos} totalCount={totalCount} pageSize={pageSize} currentPage={currentPage} totalPages={totalPages} visiblePages={visiblePages} pageWindowStart={pageWindowStart} setCurrentPage={setCurrentPage} />
       </div>
 
       {/* Cálculo da seleção: mesma barra flutuante do Extrato — entradas somam, saídas
@@ -2553,9 +1952,9 @@ export default function Lancamentos({
         </div>
       )}
 
-      {relatorioImpressao}
+      <RelatorioImpressao isExtratoView={isExtratoView} titleOverride={titleOverride} selectedPrintLancamentos={selectedPrintLancamentos} isOperationalView={isOperationalView} operationalTotals={operationalTotals} valueFormatter={valueFormatter} printTotals={printTotals} totaisDaSelecao={totaisDaSelecao} entidades={entidades} formatPrintDate={formatPrintDate} getDaysOverdue={getDaysOverdue} getPrintStatus={getPrintStatus} getSaldoAPagar={getSaldoAPagar} rotuloFluxoImpressao={rotuloFluxoImpressao} rotuloEntidadeImpressao={rotuloEntidadeImpressao} getValorLiquido={getValorLiquido} />
 
-      {modalLogsCompletos}
+      <LogsCompletosModal item={selectedLogItem} onFechar={() => setSelectedLogItem(null)} />
 
       <ReciboModal lancamento={reciboLancamento} onClose={() => setReciboLancamento(null)} />
     </div>
