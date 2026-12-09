@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowLeftRight, CheckCircle2, Info, Landmark, LoaderCircle } from 'lucide-react';
 import MoneyInput from '../MoneyInput';
@@ -154,7 +154,7 @@ function linhaTransferencia(
   );
 }
 
-export default function TransferenciasBancarias() {
+function TransferenciasBancarias() {
   const { role } = useAuth();
   const { data: contasData = [] } = useContas();
   const { data: contasSaldos = [] } = useContasSaldos();
@@ -513,3 +513,7 @@ export default function TransferenciasBancarias() {
     </div>
   );
 }
+
+// Mantém o próprio estado (filtros, formulário). Sem memo, trocar de aba na
+// Conciliação re-renderizava toda a lista de transferências.
+export default memo(TransferenciasBancarias);

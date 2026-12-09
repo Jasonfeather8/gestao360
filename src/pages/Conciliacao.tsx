@@ -86,6 +86,13 @@ export default function Conciliacao() {
         ? 'transferencias'
         : 'conciliacao'
   ));
+  // Cada aba é montada na primeira vez que é aberta e permanece montada depois, para
+  // preservar o estado (ex.: planilha já carregada na Migração). Isso evita montar as
+  // três abas e disparar todas as consultas de uma vez ao abrir a tela.
+  const [abasVisitadas, setAbasVisitadas] = useState<Set<'conciliacao' | 'migracao' | 'transferencias'>>(() => new Set([abaAtiva]));
+  useEffect(() => {
+    setAbasVisitadas((atual) => (atual.has(abaAtiva) ? atual : new Set(atual).add(abaAtiva)));
+  }, [abaAtiva]);
   const [contaId, setContaId] = useState('');
   const [extrato, setExtrato] = useState<ExtratoLido | null>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -574,7 +581,7 @@ export default function Conciliacao() {
         <button type="button" aria-current={abaAtiva === 'migracao' ? 'page' : undefined} onClick={() => setAbaAtiva('migracao')} className={`border-b-2 px-4 py-3 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${abaAtiva === 'migracao' ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}>Migração de Dados</button>
         {podeAgirNaConciliacao && <button type="button" aria-current={abaAtiva === 'transferencias' ? 'page' : undefined} onClick={() => setAbaAtiva('transferencias')} className={`border-b-2 px-4 py-3 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${abaAtiva === 'transferencias' ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}>Transferências</button>}
       </nav>
-      <section hidden={abaAtiva !== 'conciliacao'}>
+      {abasVisitadas.has('conciliacao') && <section hidden={abaAtiva !== 'conciliacao'}>
       <div className="space-y-6 pb-8 text-on-surface">
       <header className="flex flex-col justify-between gap-5 lg:flex-row lg:flex-wrap lg:items-center">
         <div className="min-w-0">
@@ -904,9 +911,9 @@ export default function Conciliacao() {
         </motion.div>}
       </AnimatePresence>
       </div>
-      </section>
-      <section hidden={abaAtiva !== 'migracao'}><MigracaoDados /></section>
-      {podeAgirNaConciliacao && <section hidden={abaAtiva !== 'transferencias'}><TransferenciasBancarias /></section>}
+      </section>}
+      {abasVisitadas.has('migracao') && <section hidden={abaAtiva !== 'migracao'}><MigracaoDados /></section>}
+      {podeAgirNaConciliacao && abasVisitadas.has('transferencias') && <section hidden={abaAtiva !== 'transferencias'}><TransferenciasBancarias /></section>}
       <ConciliarModal
         aberto={Boolean(conciliarItem)}
         item={conciliarItem}

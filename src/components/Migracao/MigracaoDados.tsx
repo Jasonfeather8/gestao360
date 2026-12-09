@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, Clock3, FileSpreadsheet, LoaderCircle, RotateCcw, Search, Upload } from 'lucide-react';
@@ -28,7 +28,7 @@ const podeIncluir = (linha: MigracaoLinha) => linha.situacao === 'pronta'
 type CampoManual = keyof MigracaoEscolhasManuais;
 type CadastroRapido = { linhaId: string; campo: 'cliente' | 'categoria' | 'centroCusto'; nome: string; tipo: 'entrada' | 'saida' | null; erro: string; carregando: boolean };
 
-export default function MigracaoDados() {
+function MigracaoDados() {
   const inputRef = useRef<HTMLInputElement>(null);
   const nomesOriginais = useRef<Record<string, string>>({});
   const escolhasManuais = useRef(new Map<string, string>());
@@ -560,3 +560,7 @@ export default function MigracaoDados() {
     </div>
   );
 }
+
+// A grade mantém o próprio estado (planilha, escolhas manuais). Sem memo, qualquer
+// re-render da Conciliação — inclusive trocar de aba — refazia a grade inteira.
+export default memo(MigracaoDados);
