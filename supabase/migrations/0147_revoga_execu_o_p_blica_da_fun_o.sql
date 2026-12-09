@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.resolver_entidades_por_nome(text[]) FROM PUBLIC;

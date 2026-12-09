@@ -1,16 +1,17 @@
 import { supabase } from '@/integrations/supabase/client';
 import { CategoriaFinanceira } from '../types';
+import { buscarTodasAsPaginas } from './paginacao';
 
 export const categoriasService = {
-  getAll: async (): Promise<CategoriaFinanceira[]> => {
-    const { data, error } = await supabase
-      .from('categorias_financeiras')
-      .select('*')
-      .order('nome', { ascending: true });
-    
-    if (error) throw error;
-    return data as CategoriaFinanceira[];
-  },
+  // Paginado para não perder cadastros caso a tabela passe de 1000 linhas.
+  getAll: async (): Promise<CategoriaFinanceira[]> =>
+    buscarTodasAsPaginas<CategoriaFinanceira>((inicio, fim) =>
+      supabase
+        .from('categorias_financeiras')
+        .select('*')
+        .order('nome', { ascending: true })
+        .range(inicio, fim),
+    ),
 
   create: async (item: Omit<CategoriaFinanceira, 'id'>): Promise<CategoriaFinanceira> => {
     const { data: { user } } = await supabase.auth.getUser();

@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.resolver_entidades_por_nome(text[]) TO service_role;

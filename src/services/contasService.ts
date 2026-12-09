@@ -1,16 +1,17 @@
 import { supabase } from '@/integrations/supabase/client';
 import { ContaBancaria } from '../types';
+import { buscarTodasAsPaginas } from './paginacao';
 
 export const contasService = {
-  getAll: async (): Promise<ContaBancaria[]> => {
-    const { data, error } = await supabase
-      .from('contas_bancarias')
-      .select('*')
-      .order('nome', { ascending: true });
-    
-    if (error) throw error;
-    return data as ContaBancaria[];
-  },
+  // Paginado para não perder cadastros caso a tabela passe de 1000 linhas.
+  getAll: async (): Promise<ContaBancaria[]> =>
+    buscarTodasAsPaginas<ContaBancaria>((inicio, fim) =>
+      supabase
+        .from('contas_bancarias')
+        .select('*')
+        .order('nome', { ascending: true })
+        .range(inicio, fim),
+    ),
 
   getById: async (id: string): Promise<ContaBancaria | undefined> => {
     const { data, error } = await supabase

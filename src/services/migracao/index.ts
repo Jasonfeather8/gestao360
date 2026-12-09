@@ -1,10 +1,9 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { MigracaoCadastros, MigracaoColunas, MigracaoLinha } from '../../types';
-import { detectarColunas } from './colunas';
+import { entidadesService } from '../entidadesService';
 import type { CelulaPlanilha } from './colunas';
 import { buscarDuplicatas } from './duplicatas';
 import type { ChaveDuplicata, OrigemDuplicata } from './duplicatas';
-import { lerPlanilha } from './leituraPlanilha';
 import { montarLinhas, montarObservacoes } from './montarLinhas';
 
 export const LOTES_POR_PAGINA = 6;
@@ -29,77 +28,40 @@ const COLUNAS_ESSENCIAIS: { campo: keyof MigracaoColunas; rotulo: string }[] = [
   { campo: 'recebido', rotulo: 'Recebido' },
 ];
 
-export interface MigracaoPreparada {
-  arquivo: string;
-  tamanho: number;
-  abas: string[];
-  abaSelecionada: string;
-  colunas: MigracaoColunas;
-  naoReconhecidas: string[];
-  linhas: MigracaoLinha[];
-  avisos: string[];
+/** Nomes de cliente que ainda não casaram com nenhum cadastro carregado. */
+function clientesSemCadastro(linhas: MigracaoLinha[]): string[] {
+  return [...new Set(
+    linhas
+      .filter(linha => linha.situacao !== 'cancelada' && !linha.clienteId && linha.clienteNome)
+      .map(linha => linha.clienteNome)
+  )];
 }
 
-/** Lê o arquivo, casa com os cadastros, checa duplicatas no banco e devolve as linhas prontas para revisão. */
-export async function prepararMigracao(
-  file: File,
+/**
+ * Confere direto no banco os nomes de cliente que não casaram na lista carregada. A lista
+ * da tela pode vir incompleta (limite de linhas do servidor); a consulta por nome garante
+ * que um cliente/fornecedor existente nunca seja tratado como inexistente.
+ */
+async function completarClientes(
   cadastros: MigracaoCadastros,
-  aba?: string
-): Promise<MigracaoPreparada> {
-  const planilha = await lerPlanilha(file);
-  if (planilha.abas.length === 0) throw new Error('Nenhuma aba encontrada no arquivo.');
+  linhas: MigracaoLinha[],
+  avisos: string[]
+): Promise<MigracaoCadastros> {
+  const nomes = clientesSemCadastro(linhas);
+  if (nomes.length === 0) return cadastros;
 
-  const escolhida = (aba ? planilha.abas.find(item => item.nome === aba) : undefined) ?? planilha.abas[0];
-  const deteccao = detectarColunas(escolhida.linhas);
-
-  const avisos: string[] = [];
-  const ausentes = COLUNAS_ESSENCIAIS.filter(item => deteccao.colunas[item.campo] === undefined);
-  if (ausentes.length > 0) {
-    avisos.push(`Colunas essenciais não encontradas na planilha: ${ausentes.map(item => item.rotulo).join(', ')}.`);
-  }
-
-  const preliminares = montarLinhas({
-    linhas: escolhida.linhas,
-    colunas: deteccao.colunas,
-    linhaCabecalho: deteccao.linhaCabecalho,
-    cadastros,
-    duplicados: new Map(),
-    nomesTipo: [planilha.nome, escolhida.nome],
-  });
-
-  let duplicados: Map<number, OrigemDuplicata | null> = new Map();
   try {
-    duplicados = await buscarDuplicatas(chavesDasLinhas(preliminares));
+    const encontrados = await entidadesService.resolverPorNomes(nomes);
+    const jaExistem = new Set(cadastros.clientes.map(cliente => cliente.id));
+    const extras = encontrados
+      .filter(item => !jaExistem.has(item.id))
+      .map(item => ({ id: item.id, nome: item.nomeCadastro }));
+    if (extras.length === 0) return cadastros;
+    return { ...cadastros, clientes: [...cadastros.clientes, ...extras] };
   } catch {
-    avisos.push('Não foi possível verificar duplicatas no banco agora. A importação segue disponível.');
+    avisos.push('Não foi possível conferir alguns nomes de cliente no banco agora.');
+    return cadastros;
   }
-
-  const linhas = montarLinhas({
-    linhas: escolhida.linhas,
-    colunas: deteccao.colunas,
-    linhaCabecalho: deteccao.linhaCabecalho,
-    cadastros,
-    duplicados,
-    nomesTipo: [planilha.nome, escolhida.nome],
-  });
-
-  const clientesAusentes = new Set(
-    linhas.filter(linha => linha.situacao !== 'cancelada' && !linha.clienteId && linha.clienteNome).map(linha => linha.clienteNome)
-  );
-  if (clientesAusentes.size > 0) {
-    avisos.push(`${clientesAusentes.size} nome(s) de cliente da planilha não existem no sistema.`);
-  }
-
-  return {
-    arquivo: planilha.nome,
-    tamanho: planilha.tamanho,
-    abas: planilha.abas.map(item => item.nome),
-    abaSelecionada: escolhida.nome,
-    colunas: deteccao.colunas,
-    naoReconhecidas: deteccao.naoReconhecidas,
-    linhas,
-    avisos,
-  };
 }
 
 export interface ResultadoImportacao {
@@ -130,19 +92,21 @@ export async function remontarLinhas(entrada: {
 
   const preliminares = montarLinhas({ ...entrada, duplicados: new Map() });
 
+  // Nomes que não casaram são conferidos no banco antes de qualquer acusação de ausência.
+  const cadastros = await completarClientes(entrada.cadastros, preliminares, avisos);
+  const comClientes = cadastros === entrada.cadastros ? preliminares : montarLinhas({ ...entrada, cadastros, duplicados: new Map() });
+
   let duplicados: Map<number, OrigemDuplicata | null> = new Map();
   try {
-    duplicados = await buscarDuplicatas(chavesDasLinhas(preliminares));
+    duplicados = await buscarDuplicatas(chavesDasLinhas(comClientes));
   } catch {
     avisos.push('Não foi possível verificar duplicatas no banco agora. A importação segue disponível.');
   }
 
-  const linhas = montarLinhas({ ...entrada, duplicados });
-  const clientesAusentes = new Set(
-    linhas.filter(linha => linha.situacao !== 'cancelada' && !linha.clienteId && linha.clienteNome).map(linha => linha.clienteNome)
-  );
-  if (clientesAusentes.size > 0) {
-    avisos.push(`${clientesAusentes.size} nome(s) de cliente da planilha não existem no sistema.`);
+  const linhas = montarLinhas({ ...entrada, cadastros, duplicados });
+  const clientesAusentes = clientesSemCadastro(linhas);
+  if (clientesAusentes.length > 0) {
+    avisos.push(`${clientesAusentes.length} nome(s) de cliente da planilha não foram encontrados no cadastro.`);
   }
 
   return { linhas, duplicados, avisos };

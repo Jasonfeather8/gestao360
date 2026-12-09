@@ -1,15 +1,36 @@
 import { supabase } from '@/integrations/supabase/client';
 import { EntidadeNegocio } from '../types';
+import { buscarTodasAsPaginas } from './paginacao';
 
 export const entidadesService = {
-  getAll: async (): Promise<EntidadeNegocio[]> => {
-    const { data, error } = await supabase
-      .from('entidades_negocio')
-      .select('*')
-      .order('nome_razao_social', { ascending: true });
-    
+  // Busca em páginas: sem isso o servidor corta em 1000 linhas e os últimos
+  // cadastros somem, fazendo clientes existentes aparecerem como inexistentes.
+  getAll: async (): Promise<EntidadeNegocio[]> =>
+    buscarTodasAsPaginas<EntidadeNegocio>((inicio, fim) =>
+      supabase
+        .from('entidades_negocio')
+        .select('*')
+        .order('nome_razao_social', { ascending: true })
+        .range(inicio, fim),
+    ),
+
+  /**
+   * Confere no banco, por nome normalizado, quais destes nomes têm cadastro. É a
+   * garantia de que um cliente/fornecedor existente nunca seja tratado como inexistente,
+   * mesmo que a lista carregada na tela venha incompleta.
+   */
+  resolverPorNomes: async (nomes: string[]): Promise<{ nome: string; id: string; nomeCadastro: string }[]> => {
+    const unicos = Array.from(new Set(nomes.map((nome) => nome.trim()).filter(Boolean)));
+    if (unicos.length === 0) return [];
+
+    const { data, error } = await supabase.rpc('resolver_entidades_por_nome', { p_nomes: unicos });
     if (error) throw error;
-    return data as EntidadeNegocio[];
+
+    return ((data ?? []) as { nome_planilha: string; entidade_id: string; nome_cadastro: string }[]).map((item) => ({
+      nome: item.nome_planilha,
+      id: item.entidade_id,
+      nomeCadastro: item.nome_cadastro,
+    }));
   },
 
   create: async (item: Omit<EntidadeNegocio, 'id'>): Promise<EntidadeNegocio> => {

@@ -1,16 +1,17 @@
 import { supabase } from '@/integrations/supabase/client';
 import { CentroCusto } from '../types';
+import { buscarTodasAsPaginas } from './paginacao';
 
 export const centrosCustoService = {
-  getAll: async (): Promise<CentroCusto[]> => {
-    const { data, error } = await supabase
-      .from('centros_custo')
-      .select('*')
-      .order('nome', { ascending: true });
-    
-    if (error) throw error;
-    return data as CentroCusto[];
-  },
+  // Paginado para não perder cadastros caso a tabela passe de 1000 linhas.
+  getAll: async (): Promise<CentroCusto[]> =>
+    buscarTodasAsPaginas<CentroCusto>((inicio, fim) =>
+      supabase
+        .from('centros_custo')
+        .select('*')
+        .order('nome', { ascending: true })
+        .range(inicio, fim),
+    ),
 
   create: async (item: Omit<CentroCusto, 'id'>): Promise<CentroCusto> => {
     const { data: { user } } = await supabase.auth.getUser();

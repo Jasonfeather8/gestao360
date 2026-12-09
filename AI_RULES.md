@@ -24,6 +24,8 @@
   - Use `src/hooks/useData.ts` as the central point for data access.
   - Mock data is located in `src/mocks/` for development.
   - Business logic/Services are located in `src/services/`.
+  - Listas de cadastro (entidades, contas, categorias, centros de custo) devem ser lidas com paginação via `src/services/paginacao.ts`: o Supabase corta em 1000 linhas por requisição e a lista vem incompleta sem aviso — isso já fez a migração acusar clientes existentes como inexistentes.
+  - Nunca declare que um cadastro "não existe" com base só na lista carregada na tela; confirme no banco (ex.: `entidadesService.resolverPorNomes`).
 - **Nomes de cadastros** (bancos, categorias, centros de custo, motivos de ajuste, entidades):
   - Nome igual é bloqueado; nome muito parecido (>80% de similaridade, provável erro de digitação) pede confirmação.
   - Valide na tela com `src/utils/validacaoNomes.ts` (`podeSalvarNome`). A garantia dura é do banco: função `public.normalizar_nome` + índices únicos `*_nome_normalizado_unico`.
