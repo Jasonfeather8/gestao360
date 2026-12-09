@@ -10,6 +10,7 @@ import type { OrigemDuplicata } from '../../services/migracao/duplicatas';
 import type { MigracaoCadastros, MigracaoCampo, MigracaoColunas, MigracaoLinha, PlanilhaMigracao } from '../../types';
 import { podeSalvarNome } from '../../utils/validacaoNomes';
 import { mensagemDoErro } from '../../services/erros';
+import ComboBusca from './ComboBusca';
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const LINHAS_POR_PAGINA = 100;
@@ -447,17 +448,19 @@ export default function MigracaoDados() {
                   {([['cliente', 'clienteId'], ['conta', 'contaId'], ['categoria', 'categoriaId'], ['centroCusto', 'centroCustoId']] as const).map(([field, idField]) => {
                     const options = opcoesCampo(field, linha);
                     const currentId = linha[idField] ?? '';
+                    const nomeSelecionado = options.find((item) => item.id === currentId)?.nome ?? '';
                     const nomeOriginal = nomesOriginais.current[`${linha.id}:${field}`] ?? '';
                     const formularioAberto = cadastroRapido?.linhaId === linha.id && cadastroRapido.campo === field;
                     const podeCadastrar = nomeOriginal.trim() !== '' && (field === 'cliente' ? !!user : field === 'categoria' || field === 'centroCusto' ? hasRole(['master', 'gerente']) : false);
                     const rotulosCadastro = { cliente: 'cliente/fornecedor', conta: 'conta', categoria: 'categoria', centroCusto: 'centro de custo' };
+                    const selecionarCadastro = (id: string) => {
+                      registrarEscolha(linha, field, id);
+                      const selecionado = options.find((item) => item.id === id);
+                      const campoNome = field === 'centroCusto' ? 'centroCustoNome' : `${field}Nome` as 'clienteNome' | 'contaNome' | 'categoriaNome';
+                      atualizarLinha(linha.id, { [idField]: id || null, [campoNome]: selecionado?.nome ?? (field === 'centroCusto' ? linha.centroCustoNome : '') });
+                    };
                     return <td key={field} className="px-3 py-3"><div className="flex min-w-40 flex-col gap-1">
-                      <select aria-label={`${field} da linha ${linha.linhaOrigem}`} value={currentId} onChange={(event) => {
-                        registrarEscolha(linha, field, event.target.value);
-                        const selected = options.find((item) => item.id === event.target.value);
-                        const fieldName = field === 'centroCusto' ? 'centroCustoNome' : `${field}Nome` as 'clienteNome' | 'contaNome' | 'categoriaNome';
-                        atualizarLinha(linha.id, { [idField]: event.target.value || null, [fieldName]: selected?.nome ?? (field === 'centroCusto' ? linha.centroCustoNome : '') });
-                      }} className={`${classeCampo} ${pendente && !currentId ? 'border-pending-amber ring-1 ring-pending-amber' : ''}`}><option value="">Selecionar…</option>{options.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}</select>
+                      <ComboBusca valor={currentId} rotuloSelecionado={nomeSelecionado} opcoes={options} ariaLabel={`${field} da linha ${linha.linhaOrigem}`} destacado={pendente && !currentId} onSelecionar={selecionarCadastro} />
                       <button type="button" disabled={!currentId} onClick={() => aplicarGrupo(linha, field, currentId)} className="text-left text-[10px] font-bold text-primary underline disabled:opacity-40">Aplicar a linhas com o mesmo nome</button>
                       {podeCadastrar && field !== 'conta' && <button type="button" onClick={() => formularioAberto ? setCadastroRapido(null) : abrirCadastroRapido(linha, field)} className="text-left text-[10px] font-bold text-primary">+ Cadastrar {rotulosCadastro[field]}</button>}
                       {formularioAberto && <div className="space-y-2 rounded-lg border border-surface-border bg-surface-container-low p-2">
