@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Plus, Menu, LogOut, Bell, Check, Clock } from 'lucide-react';
@@ -27,20 +27,25 @@ import NewLaunchButton from './components/NewLaunchButton';
 
 // Custom pages
 
+// O Login fica no pacote inicial: é a primeira tela de quem não está autenticado.
 import Login from './pages/Login';
-import EsqueciSenha from './pages/EsqueciSenha';
-import RedefinirSenha from './pages/RedefinirSenha';
-import Dashboard from './pages/Dashboard';
-import Lancamentos from './pages/Lancamentos';
-import Conciliacao from './pages/Conciliacao';
-import Recorrencias from './pages/Recorrencias';
-import CRM from './pages/CRM';
-import Cadastros from './pages/Cadastros';
-import Configuracoes from './pages/Configuracoes';
-import Notificacoes from './pages/Notificacoes';
-import Pagar from './pages/Pagar';
-import Receber from './pages/Receber';
-import CofreLocal from './pages/CofreLocal';
+
+// As demais telas são carregadas sob demanda — cada rota (e as bibliotecas pesadas
+// que ela usa, como o leitor de PDF da Conciliação e os gráficos do Dashboard) só
+// é baixada quando a rota é aberta.
+const EsqueciSenha = lazy(() => import('./pages/EsqueciSenha'));
+const RedefinirSenha = lazy(() => import('./pages/RedefinirSenha'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Lancamentos = lazy(() => import('./pages/Lancamentos'));
+const Conciliacao = lazy(() => import('./pages/Conciliacao'));
+const Recorrencias = lazy(() => import('./pages/Recorrencias'));
+const CRM = lazy(() => import('./pages/CRM'));
+const Cadastros = lazy(() => import('./pages/Cadastros'));
+const Configuracoes = lazy(() => import('./pages/Configuracoes'));
+const Notificacoes = lazy(() => import('./pages/Notificacoes'));
+const Pagar = lazy(() => import('./pages/Pagar'));
+const Receber = lazy(() => import('./pages/Receber'));
+const CofreLocal = lazy(() => import('./pages/CofreLocal'));
 
 // Create a client for React Query caching
 const queryClient = new QueryClient({
@@ -57,6 +62,15 @@ const queryClient = new QueryClient({
     }
   }
 });
+
+/** Indicador exibido enquanto o pacote de uma tela é baixado sob demanda. */
+function CarregandoTela({ className = 'min-h-screen' }: { className?: string }) {
+  return (
+    <div className={`flex items-center justify-center bg-background ${className}`}>
+      <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+    </div>
+  );
+}
 
 function NotificationDropdown() {
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
@@ -205,6 +219,7 @@ function AppContent() {
   const [isMobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (
+    <Suspense fallback={<CarregandoTela />}>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/esqueci-senha" element={<EsqueciSenha />} />
@@ -271,6 +286,9 @@ function AppContent() {
                 {/* Core Page layout content container - SCROLLABLE AREA */}
                 <main className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8">
                   <div className="max-w-7xl mx-auto space-y-6">
+                    {/* O carregamento da tela acontece aqui dentro: o menu, o cabeçalho e
+                        os painéis globais continuam visíveis enquanto o pacote baixa. */}
+                    <Suspense fallback={<CarregandoTela className="min-h-[60vh]" />}>
                     <Routes>
                       <Route path="/" element={<HomeRedirect />} />
                       <Route path="/dashboard" element={<RoleRoute allowed={perfisDaRota('/dashboard')}><Dashboard /></RoleRoute>} />
@@ -294,6 +312,7 @@ function AppContent() {
                       {/* Rota desconhecida cai na tela inicial do perfil, evitando área vazia em links antigos. */}
                       <Route path="*" element={<HomeRedirect />} />
                     </Routes>
+                    </Suspense>
                   </div>
                 </main>
 
@@ -311,11 +330,12 @@ function AppContent() {
             </div>
 
           </PrivateRoute>
-        }
-      />
-    </Routes>
-  );
-}
+          }
+        />
+      </Routes>
+      </Suspense>
+    );
+  }
 
 export default function App() {
   return (
