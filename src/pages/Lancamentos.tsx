@@ -1917,7 +1917,7 @@ export default function Lancamentos({
               preciso descer a lista inteira só para andar para o lado. */}
           <div
             ref={extratoMirrorRef}
-            className="sticky bottom-0 z-[60] overflow-x-auto scrollbar-thin bg-neutral-50/90 backdrop-blur-md border-y border-neutral-200 flex h-5"
+            className="sticky bottom-0 z-[60] overflow-x-auto scrollbar-thin bg-neutral-50 border-y border-neutral-200 flex h-5"
             style={{ marginBottom: '-1px' }}
           >
             <div className="h-full shrink-0" style={{ width: `${Math.max(extratoLargura, 1)}px` }} />
@@ -1984,7 +1984,7 @@ export default function Lancamentos({
         {selectedPrintLancamentos.length > 0 && (
           <div
             data-testid="extrato-total-selecao"
-            className="sticky bottom-5 z-[60] flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-neutral-200 bg-neutral-50/95 px-5 py-3 shadow-[0_-2px_10px_rgba(0,0,0,0.10)] backdrop-blur-md"
+            className="sticky bottom-5 z-[60] flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-neutral-200 bg-neutral-50 px-5 py-3 shadow-[0_-2px_10px_rgba(0,0,0,0.10)]"
           >
             <div className="flex flex-wrap items-center gap-4">
               <span className="text-[10px] font-black uppercase tracking-widest text-neutral-900">
@@ -2422,7 +2422,7 @@ export default function Lancamentos({
           className={
             selectedPrintLancamentos.length > 0
               ? 'sticky bottom-0 z-[60] overflow-x-auto scrollbar-thin bg-neutral-50 border-y-2 border-neutral-200 shadow-[0_-2px_6px_rgba(0,0,0,0.08)] flex min-h-[52px]'
-              : 'sticky bottom-0 z-[60] overflow-x-auto scrollbar-thin bg-neutral-50/90 backdrop-blur-md border-y border-neutral-200 flex h-5'
+              : 'sticky bottom-0 z-[60] overflow-x-auto scrollbar-thin bg-neutral-50 border-y border-neutral-200 flex h-5'
           }
           style={{ marginBottom: '-1px' }}
         >
@@ -2539,7 +2539,7 @@ export default function Lancamentos({
       {isFinanceiroView && !isExtratoView && selectedPrintLancamentos.length > 0 && (
         <div
           data-testid="financeiro-total-selecao"
-          className="sticky bottom-5 z-[60] flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-neutral-200 bg-neutral-50/95 px-5 py-3 shadow-[0_-2px_10px_rgba(0,0,0,0.10)] backdrop-blur-md"
+          className="sticky bottom-5 z-[60] flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-neutral-200 bg-neutral-50 px-5 py-3 shadow-[0_-2px_10px_rgba(0,0,0,0.10)]"
         >
           <div className="flex flex-wrap items-center gap-4">
             <span className="text-[10px] font-black uppercase tracking-widest text-neutral-900">

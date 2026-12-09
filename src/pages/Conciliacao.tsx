@@ -636,7 +636,7 @@ export default function Conciliacao() {
               const linhasNaoConciliaveis = totalLinhas - linhasConciliaveis;
               const percentual = linhasConciliaveis > 0 ? Math.min(100, Math.round((linhasConciliadas / linhasConciliaveis) * 100)) : 0;
               return (
-                <section className="sticky top-0 z-30 rounded-2xl border border-surface-border bg-white/95 px-4 py-3 shadow-sm backdrop-blur dark:bg-surface/95">
+                <section className="sticky top-0 z-30 rounded-2xl border border-surface-border bg-white px-4 py-3 shadow-sm dark:bg-surface">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <span className="shrink-0 text-sm font-black text-on-surface">{percentual}%</span>
