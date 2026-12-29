@@ -117,9 +117,11 @@ export function useFinancialSummary(filters?: { accountId?: string, costCenterId
   });
 }
 
-export function useEntidades() {
+// `habilitado` permite adiar a leitura da lista de entidades (centenas/milhares de linhas)
+// até a tela que realmente precisa dela ser aberta.
+export function useEntidades(habilitado = true) {
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ['entidades'], queryFn: entidadesService.getAll });
+  const query = useQuery({ queryKey: ['entidades'], queryFn: entidadesService.getAll, enabled: habilitado });
   const createMutation = useMutation({ mutationFn: entidadesService.create, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['entidades'] }) });
   const updateMutation = useMutation({ mutationFn: ({ id, data }: { id: string, data: any }) => entidadesService.update(id, data), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['entidades'] }) });
   const deleteMutation = useMutation({ mutationFn: entidadesService.delete, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['entidades'] }) });
@@ -549,8 +551,9 @@ export function useUsuarios() {
   return { ...query, inviteUser: createMutation.mutateAsync, updateUser: updateMutation.mutateAsync, isInviting: createMutation.isPending };
 }
 
-export function useAuditoriaLogs() {
-  return useQuery({ queryKey: ['auditoriaLogs'], queryFn: auditoriaService.getAll });
+// `habilitado` permite adiar a leitura do log de auditoria até a aba que o exibe ser aberta.
+export function useAuditoriaLogs(habilitado = true) {
+  return useQuery({ queryKey: ['auditoriaLogs'], queryFn: auditoriaService.getAll, enabled: habilitado });
 }
 
 export function useDashboardIndicadores(inicio?: string | null, fim?: string | null, centroCustoId?: string | null, contaBancariaId?: string | null) {
@@ -569,7 +572,7 @@ export function useDashboardIndicadores(inicio?: string | null, fim?: string | n
       return data as DashboardIndicadores;
     },
     enabled: !!user?.id,
-    staleTime: 30_000,
+    staleTime: 60_000,
     refetchOnWindowFocus: true,
     // Mantém os números anteriores na tela enquanto os novos chegam: trocar de filtro não deve
     // esvaziar (nem remontar) o painel.
@@ -591,7 +594,7 @@ export function useDashboardStats(centroCustoId?: string | null, contaBancariaId
       return data as DashboardStats;
     },
     enabled: !!user?.id,
-    staleTime: 30_000,
+    staleTime: 60_000,
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
   });
@@ -613,7 +616,7 @@ export function useDashboardPerformance(inicio?: string | null, fim?: string | n
       return data as DashboardPerformance;
     },
     enabled: !!user?.id,
-    staleTime: 30_000,
+    staleTime: 60_000,
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
   });

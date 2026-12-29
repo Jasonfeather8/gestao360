@@ -104,8 +104,10 @@ export default function Dashboard() {
 
   const { data: rawContas = [], isLoading: loadingContas } = useContas();
   const { data: rawCentrosCusto = [] } = useCentrosCusto();
-  const { data: auditoriaLogs = [], refetch: refetchAudit, isFetching: fetchingAudit } = useAuditoriaLogs();
-  const { data: entidades = [] } = useEntidades();
+  // Auditoria e entidades são leituras pesadas que só alimentam as abas próprias: ficam
+  // desabilitadas até a aba correspondente ser aberta, para não pesar a Visão Geral.
+  const { data: auditoriaLogs = [], refetch: refetchAudit, isFetching: fetchingAudit } = useAuditoriaLogs(currentTab === 'audit' && isMaster);
+  const { data: entidades = [] } = useEntidades(currentTab === 'cashflow');
 
   const selectedMonth = periodFilter === 'all' ? null : periodFilter;
   const monthStart = selectedMonth ? `${selectedMonth}-01` : null;
