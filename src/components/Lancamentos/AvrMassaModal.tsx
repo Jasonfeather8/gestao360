@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
 import { useCategoriasAjuste, useCategorias, useCentrosCusto, useEntidades, useContas } from '../../hooks/useData';
 import { mensagemErroNomeDuplicado, podeSalvarNome } from '../../utils/validacaoNomes';
+import { estaAtivo } from '../../utils/statusCadastro';
 
 interface AvrMassaModalProps {
   isOpen: boolean;
@@ -72,7 +73,7 @@ export default function AvrMassaModal({ isOpen, lancamentoIds, aplicar, onClose,
 
   if (!isOpen) return null;
 
-  const motivosAtivos = (categoriasAjuste as any[]).filter(motivo => motivo.tipo === 'avr' && motivo.status !== 'inativo');
+  const motivosAtivos = (categoriasAjuste as any[]).filter(motivo => motivo.tipo === 'avr' && estaAtivo(motivo));
   const categoriasAtivas = (categorias as any[]).filter(categoria => categoria.status !== 'excluido' && (!form.tipo || categoria.tipo === form.tipo));
   const centrosAtivos = (centrosCusto as any[]).filter(centro => centro.status !== 'excluido');
   const entidadesAtivas = (entidades as any[]).filter(entidade => entidade.status_base !== 'inativo' && entidade.status_base !== 'bpi');

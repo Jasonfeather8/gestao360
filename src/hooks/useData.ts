@@ -154,8 +154,10 @@ export function useCentrosCusto() {
   const createMutation = useMutation({ mutationFn: centrosCustoService.create, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['centrosCusto'] }) });
   const updateMutation = useMutation({ mutationFn: ({ id, data }: { id: string, data: any }) => centrosCustoService.update(id, data), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['centrosCusto'] }) });
   const deleteMutation = useMutation({ mutationFn: (id: string) => centrosCustoService.delete(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['centrosCusto'] }) });
+  const restaurarMutation = useMutation({ mutationFn: (id: string) => centrosCustoService.restaurar(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['centrosCusto'] }) });
+  const excluirDefinitivoMutation = useMutation({ mutationFn: (id: string) => centrosCustoService.excluirDefinitivo(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['centrosCusto'] }) });
 
-  return { ...query, createCC: createMutation.mutateAsync, updateCC: updateMutation.mutateAsync, deleteCC: deleteMutation.mutateAsync, isCreating: createMutation.isPending };
+  return { ...query, createCC: createMutation.mutateAsync, updateCC: updateMutation.mutateAsync, deleteCC: deleteMutation.mutateAsync, restaurarCC: restaurarMutation.mutateAsync, excluirDefinitivoCC: excluirDefinitivoMutation.mutateAsync, isCreating: createMutation.isPending };
 }
 
 export function useCategorias() {
@@ -164,18 +166,23 @@ export function useCategorias() {
   const createMutation = useMutation({ mutationFn: categoriasService.create, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['categorias'] }) });
   const updateMutation = useMutation({ mutationFn: ({ id, data }: { id: string, data: any }) => categoriasService.update(id, data), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['categorias'] }) });
   const deleteMutation = useMutation({ mutationFn: (id: string) => categoriasService.delete(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['categorias'] }) });
+  const restaurarMutation = useMutation({ mutationFn: (id: string) => categoriasService.restaurar(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['categorias'] }) });
+  const excluirDefinitivoMutation = useMutation({ mutationFn: (id: string) => categoriasService.excluirDefinitivo(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['categorias'] }) });
 
-  return { ...query, createCategory: createMutation.mutateAsync, updateCategory: updateMutation.mutateAsync, deleteCategory: deleteMutation.mutateAsync, isCreating: createMutation.isPending };
+  return { ...query, createCategory: createMutation.mutateAsync, updateCategory: updateMutation.mutateAsync, deleteCategory: deleteMutation.mutateAsync, restaurarCategoria: restaurarMutation.mutateAsync, excluirDefinitivoCategoria: excluirDefinitivoMutation.mutateAsync, isCreating: createMutation.isPending };
 }
 
 export function useCategoriasAjuste() {
   const queryClient = useQueryClient();
+  const invalidar = () => queryClient.invalidateQueries({ queryKey: ['categoriasAjuste'] });
   const query = useQuery({ queryKey: ['categoriasAjuste'], queryFn: async () => { const { data, error } = await supabase.from('categorias_ajuste').select('*').order('nome'); if (error) throw error; return data; } });
-  const createMutation = useMutation({ mutationFn: async (data: { nome: string, tipo: 'desconto' | 'acrescimo' | 'avr' }) => { const { data: { user } } = await supabase.auth.getUser(); const { data: result, error } = await supabase.from('categorias_ajuste').insert([{ ...data, user_id: user?.id }]).select().single(); if (error) throw error; return result; }, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['categoriasAjuste'] }) });
-  const updateMutation = useMutation({ mutationFn: async ({ id, data }: { id: string, data: any }) => { const { error } = await supabase.from('categorias_ajuste').update(data).eq('id', id); if (error) throw error; return true; }, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['categoriasAjuste'] }) });
-  const deleteMutation = useMutation({ mutationFn: async (id: string) => { const { error } = await supabase.from('categorias_ajuste').update({ status: 'inativo' }).eq('id', id); if (error) throw error; return true; }, onSuccess: () => queryClient.invalidateQueries({ queryKey: ['categoriasAjuste'] }) });
+  const createMutation = useMutation({ mutationFn: async (data: { nome: string, tipo: 'desconto' | 'acrescimo' | 'avr' }) => { const { data: { user } } = await supabase.auth.getUser(); const { data: result, error } = await supabase.from('categorias_ajuste').insert([{ ...data, user_id: user?.id }]).select().single(); if (error) throw error; return result; }, onSuccess: invalidar });
+  const updateMutation = useMutation({ mutationFn: async ({ id, data }: { id: string, data: any }) => { const { data: updated, error } = await supabase.from('categorias_ajuste').update(data).eq('id', id).select('id'); if (error) throw error; if (!updated?.length) throw new Error('Nenhum registro foi alterado. Confirme se você tem permissão para atualizar o registro.'); return true; }, onSuccess: invalidar });
+  const deleteMutation = useMutation({ mutationFn: async (id: string) => { const { data, error } = await supabase.from('categorias_ajuste').update({ status: 'excluido' }).eq('id', id).select('id'); if (error) throw error; if (!data?.length) throw new Error('Nenhum registro foi alterado. Confirme se você tem permissão para mover o registro para a lixeira.'); return true; }, onSuccess: invalidar });
+  const restaurarMutation = useMutation({ mutationFn: async (id: string) => { const { data, error } = await supabase.from('categorias_ajuste').update({ status: 'ativo' }).eq('id', id).select('id'); if (error) throw error; if (!data?.length) throw new Error('Nenhum registro foi alterado. Confirme se você tem permissão para restaurar o registro.'); return true; }, onSuccess: invalidar });
+  const excluirDefinitivoMutation = useMutation({ mutationFn: async (id: string) => { const { data, error } = await supabase.from('categorias_ajuste').delete().eq('id', id).select('id'); if (error) throw error; if (!data?.length) throw new Error('Nenhum registro foi apagado. Confirme se você tem permissão para excluir o registro.'); return true; }, onSuccess: invalidar });
 
-  return { ...query, categoriasAjuste: query.data || [], createCategoriaAjuste: createMutation.mutateAsync, updateCategoriaAjuste: updateMutation.mutateAsync, deleteCategoriaAjuste: deleteMutation.mutateAsync, isCreating: createMutation.isPending };
+  return { ...query, categoriasAjuste: query.data || [], createCategoriaAjuste: createMutation.mutateAsync, updateCategoriaAjuste: updateMutation.mutateAsync, deleteCategoriaAjuste: deleteMutation.mutateAsync, restaurarCategoriaAjuste: restaurarMutation.mutateAsync, excluirDefinitivoCategoriaAjuste: excluirDefinitivoMutation.mutateAsync, isCreating: createMutation.isPending };
 }
 
 export function useContasSaldos() {
@@ -229,6 +236,8 @@ export function useContas() {
   const createMutation = useMutation({ mutationFn: (item: any) => contasService.create(item), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['contas'] }) });
   const updateMutation = useMutation({ mutationFn: ({ id, data }: { id: string, data: any }) => contasService.update(id, data), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['contas'] }) });
   const deleteMutation = useMutation({ mutationFn: (id: string) => contasService.delete(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['contas'] }) });
+  const restaurarMutation = useMutation({ mutationFn: (id: string) => contasService.restaurar(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['contas'] }) });
+  const excluirDefinitivoMutation = useMutation({ mutationFn: (id: string) => contasService.excluirDefinitivo(id), onSuccess: () => queryClient.invalidateQueries({ queryKey: ['contas'] }) });
 
   // Gerente e Colaborador só enxergam as contas permitidas para eles. A lista é
   // memoizada para manter a identidade estável entre renders: vários consumidores
@@ -238,7 +247,7 @@ export function useContas() {
     [query.data, role, contasLiberadas, contasBloqueadas]
   );
 
-  return { ...query, data: contasVisiveis, createAccount: createMutation.mutateAsync, updateAccount: updateMutation.mutateAsync, deleteAccount: deleteMutation.mutateAsync, isCreating: createMutation.isPending };
+  return { ...query, data: contasVisiveis, createAccount: createMutation.mutateAsync, updateAccount: updateMutation.mutateAsync, deleteAccount: deleteMutation.mutateAsync, restaurarConta: restaurarMutation.mutateAsync, excluirDefinitivoConta: excluirDefinitivoMutation.mutateAsync, isCreating: createMutation.isPending };
 }
 
 export function useTransferencias() {

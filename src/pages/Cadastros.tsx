@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Building2,
@@ -28,7 +28,10 @@ import {
   Upload,
   Camera,
   Image as ImageIcon,
-  Search
+  Search,
+  Archive,
+  ArchiveRestore,
+  ArrowLeft
 } from 'lucide-react';
 
 import { useContas, useCentrosCusto, useCategorias, useCategoriasAjuste, useUsuarios } from '../hooks/useData';
@@ -41,13 +44,14 @@ import { acessoPadraoDoPerfil, usuarioTemAcessoAConta } from '../config/permissi
 import type { UserProfile } from '../types';
 import { mensagemErroNomeDuplicado, podeSalvarNome } from '../utils/validacaoNomes';
 import { mensagemDoErro } from '../services/erros';
+import { estaAtivo, estaRemovido } from '../utils/statusCadastro';
 
 type SubTabType = 'contas' | 'centros' | 'categorias' | 'ajustes';
 
 export default function Cadastros() {
   const { role, hasRole } = useAuth();
   const dragScrollTabs = useDragScroll();
-  const { data: contas = [], createAccount, updateAccount, deleteAccount } = useContas();
+  const { data: contas = [], createAccount, updateAccount, deleteAccount, restaurarConta, excluirDefinitivoConta } = useContas();
   const { data: usuarios = [], updateUser } = useUsuarios();
 
   // Gerentes e colaboradores são os únicos perfis que podem ser limitados por
@@ -58,9 +62,9 @@ export default function Cadastros() {
   );
   const [acessosConta, setAcessosConta] = useState<Record<string, boolean>>({});
 
-  const { data: centrosCusto = [], createCC, updateCC, deleteCC } = useCentrosCusto();
-  const { data: categorias = [], createCategory, updateCategory, deleteCategory } = useCategorias();
-  const { categoriasAjuste = [], createCategoriaAjuste, updateCategoriaAjuste, deleteCategoriaAjuste } = useCategoriasAjuste();
+  const { data: centrosCusto = [], createCC, updateCC, deleteCC, restaurarCC, excluirDefinitivoCC } = useCentrosCusto();
+  const { data: categorias = [], createCategory, updateCategory, deleteCategory, restaurarCategoria, excluirDefinitivoCategoria } = useCategorias();
+  const { categoriasAjuste = [], createCategoriaAjuste, updateCategoriaAjuste, deleteCategoriaAjuste, restaurarCategoriaAjuste, excluirDefinitivoCategoriaAjuste } = useCategoriasAjuste();
 
   // O Gerente não cadastra bancos: a aba de contas bancárias só existe para o
   // Master, e ele entra pela primeira aba que pode administrar.
@@ -68,6 +72,7 @@ export default function Cadastros() {
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1);
+  const [verLixeira, setVerLixeira] = useState(false);
   const itemsPerPage = 50;
 
   // Modals visibility & Edition
@@ -84,9 +89,10 @@ export default function Cadastros() {
   const [editingAjuste, setEditingAjuste] = useState<any>(null);
 
   // Deletion Confirmation
-  const [deleteConfirm, setDeleteConfirm] = useState<{ id: string, type: 'conta' | 'cc' | 'categoria' | 'ajuste', name: string } | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: string, type: 'conta' | 'cc' | 'categoria' | 'ajuste', name: string, definitivo?: boolean } | null>(null);
 
   const isMaster = role === 'master';
+  const podeExcluirCadastro = hasRole(['master']);
 
   // Form states
 
@@ -312,55 +318,88 @@ export default function Cadastros() {
   };
 
   const confirmDelete = async () => {
-
     if (!deleteConfirm) return;
+    const { id, type, definitivo } = deleteConfirm;
     try {
-      if (deleteConfirm.type === 'conta') {
-        await deleteAccount(deleteConfirm.id);
-      } else if (deleteConfirm.type === 'cc') {
-        await deleteCC(deleteConfirm.id);
-      } else if (deleteConfirm.type === 'categoria') {
-        await deleteCategory(deleteConfirm.id);
-      } else if (deleteConfirm.type === 'ajuste') {
-        await deleteCategoriaAjuste(deleteConfirm.id);
+      if (definitivo) {
+        if (type === 'conta') await excluirDefinitivoConta(id);
+        else if (type === 'cc') await excluirDefinitivoCC(id);
+        else if (type === 'categoria') await excluirDefinitivoCategoria(id);
+        else await excluirDefinitivoCategoriaAjuste(id);
+      } else if (type === 'conta') {
+        await deleteAccount(id);
+      } else if (type === 'cc') {
+        await deleteCC(id);
+      } else if (type === 'categoria') {
+        await deleteCategory(id);
+      } else {
+        await deleteCategoriaAjuste(id);
       }
       setDeleteConfirm(null);
-
     } catch (err: any) {
       if (err?.code === '23503') {
-        alert('Este registro não pode ser inativado pois existem movimentos críticos vinculados. Recomendamos revisão contábil.');
+        alert(definitivo
+          ? 'Este registro tem movimentação vinculada (lançamentos, extratos ou transferências) e não pode ser apagado de fato. Ele continua na lixeira para preservar o histórico fiscal.'
+          : 'Este registro não pode ser movido para a lixeira pois existem movimentos críticos vinculados. Recomendamos revisão contábil.');
       } else {
-        alert('Erro ao excluir registro.');
+        alert(mensagemDoErro(err, definitivo ? 'Erro ao excluir definitivamente o registro.' : 'Erro ao mover o registro para a lixeira.'));
       }
     }
   };
 
-  const paginatedData = useMemo(() => {
-    const rawData = activeSubTab === 'contas' ? contas :
-                   activeSubTab === 'centros' ? centrosCusto :
-                   activeSubTab === 'categorias' ? categorias : categoriasAjuste;
-    const data = rawData.filter((item: any) => {
-      const isNotExcluido = item.status !== 'excluido';
-      const name = (item.nome_banco || item.nome || '').toLowerCase();
-      const matchesSearch = name.includes(searchTerm.toLowerCase());
-      return isNotExcluido && matchesSearch;
-    });
-    const start = (currentPage - 1) * itemsPerPage;
-    return data.slice(start, start + itemsPerPage);
-  }, [activeSubTab, contas, centrosCusto, categorias, categoriasAjuste, currentPage, itemsPerPage, searchTerm]);
+  const tipoAtual: 'conta' | 'cc' | 'categoria' | 'ajuste' = activeSubTab === 'contas' ? 'conta' : activeSubTab === 'centros' ? 'cc' : activeSubTab === 'categorias' ? 'categoria' : 'ajuste';
+  const detalheDoRegistro = (item: any) => activeSubTab === 'centros'
+    ? item.descricao || 'Sem descrição'
+    : activeSubTab === 'categorias' || activeSubTab === 'ajustes'
+      ? item.tipo
+      : 'Conta bancária';
 
-  const totalPages = useMemo(() => {
-    const rawData = activeSubTab === 'contas' ? contas :
-                   activeSubTab === 'centros' ? centrosCusto :
-                   activeSubTab === 'categorias' ? categorias : categoriasAjuste;
-    const data = rawData.filter((item: any) => {
-      const isNotExcluido = item.status !== 'excluido';
-      const name = (item.nome_banco || item.nome || '').toLowerCase();
-      const matchesSearch = name.includes(searchTerm.toLowerCase());
-      return isNotExcluido && matchesSearch;
+  const restaurarRegistro = async (item: any) => {
+    try {
+      if (tipoAtual === 'conta') await restaurarConta(item.id);
+      else if (tipoAtual === 'cc') await restaurarCC(item.id);
+      else if (tipoAtual === 'categoria') await restaurarCategoria(item.id);
+      else await restaurarCategoriaAjuste(item.id);
+    } catch (err: any) {
+      if (err?.code === '23505') {
+        alert(String(err?.message ?? '').includes('cofre')
+          ? 'Já existe outro Cofre Local ativo. Desmarque o Cofre Local da outra conta antes de restaurar esta.'
+          : 'Já existe um cadastro ativo com esse nome. Renomeie um dos dois antes de restaurar.');
+      } else {
+        alert(mensagemDoErro(err, 'Erro ao restaurar o registro.'));
+      }
+    }
+  };
+
+  // A lista da aba aberta: contas, centros de custo, categorias ou motivos de ajuste.
+  const registrosDoTab = useMemo<any[]>(() => (activeSubTab === 'contas' ? contas :
+    activeSubTab === 'centros' ? centrosCusto :
+    activeSubTab === 'categorias' ? categorias : categoriasAjuste) as any[],
+    [activeSubTab, contas, centrosCusto, categorias, categoriasAjuste]);
+
+  // A lixeira reúne o que saiu da lista: status 'excluido' e o legado 'inativo'.
+  const totalNaLixeira = useMemo(() => registrosDoTab.filter(estaRemovido).length, [registrosDoTab]);
+
+  const registrosFiltrados = useMemo(() => {
+    const termo = searchTerm.trim().toLowerCase();
+    return registrosDoTab.filter(item => {
+      const nome = (item.nome_banco || item.nome || '').toLowerCase();
+      if (!nome.includes(termo)) return false;
+      return verLixeira ? estaRemovido(item) : estaAtivo(item);
     });
-    return Math.max(Math.ceil(data.length / itemsPerPage), 1);
-  }, [activeSubTab, contas, centrosCusto, categorias, categoriasAjuste, itemsPerPage, searchTerm]);
+  }, [registrosDoTab, searchTerm, verLixeira]);
+
+  const totalPages = useMemo(() => Math.max(Math.ceil(registrosFiltrados.length / itemsPerPage), 1), [registrosFiltrados, itemsPerPage]);
+
+  const paginatedData = useMemo(
+    () => registrosFiltrados.slice((currentPage - 1) * itemsPerPage, (currentPage - 1) * itemsPerPage + itemsPerPage),
+    [registrosFiltrados, currentPage, itemsPerPage],
+  );
+
+  // Ao esvaziar a última página, volta para uma página que existe em vez de mostrar vazio.
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
 
   return (
     <div className="space-y-6">
@@ -369,22 +408,24 @@ export default function Cadastros() {
           <h1 className="text-2xl font-black uppercase tracking-tighter text-neutral-900">Configurações de Estrutura</h1>
           <p className="text-[10px] font-black uppercase tracking-widest text-neutral-400 mt-1">Defina a espinha dorsal financeira do seu sistema</p>
         </div>
-        <Button
-          onClick={() => {
-            if (activeSubTab === 'contas' && isMaster) {
-              openNewAccount();
-            } else if (activeSubTab === 'centros') {
-              setEditingCC(null); setCCName(''); setCCDesc(''); setIsNewCCOpen(true);
-            } else if (activeSubTab === 'categorias') {
-              setEditingCat(null); setCatName(''); setIsNewCatOpen(true);
-            } else {
-              setEditingAjuste(null); setAjusteName(''); setIsNewAjusteOpen(true);
-            }
-          }}
-        >
-          Novo Registro
-          <Plus className="w-4 h-4" />
-        </Button>
+        {!verLixeira && (
+          <Button
+            onClick={() => {
+              if (activeSubTab === 'contas' && isMaster) {
+                openNewAccount();
+              } else if (activeSubTab === 'centros') {
+                setEditingCC(null); setCCName(''); setCCDesc(''); setIsNewCCOpen(true);
+              } else if (activeSubTab === 'categorias') {
+                setEditingCat(null); setCatName(''); setIsNewCatOpen(true);
+              } else {
+                setEditingAjuste(null); setAjusteName(''); setIsNewAjusteOpen(true);
+              }
+            }}
+          >
+            Novo Registro
+            <Plus className="w-4 h-4" />
+          </Button>
+        )}
       </div>
 
       <div ref={dragScrollTabs.ref} {...dragScrollTabs.props} className="flex border-b border-neutral-200 overflow-x-auto scrollbar-none whitespace-nowrap">
@@ -398,18 +439,72 @@ export default function Cadastros() {
 
       <div className="bg-white border-2 border-neutral-100 rounded-3xl overflow-hidden shadow-sm">
         <div className="p-4 bg-neutral-50/50 border-b border-neutral-100">
-          <div className="relative max-w-md">
-            <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" />
-            <input
-              type="text"
-              placeholder="Pesquisar..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-10 pl-11 pr-4 bg-white border-2 border-neutral-100 rounded-xl text-xs font-bold outline-none focus:border-primary transition-all"
-            />
+          <div className="flex items-center justify-between gap-4">
+            <div className="relative max-w-md flex-1">
+              <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" />
+              <input
+                type="text"
+                placeholder="Pesquisar..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full h-10 pl-11 pr-4 bg-white border-2 border-neutral-100 rounded-xl text-xs font-bold outline-none focus:border-primary transition-all"
+              />
+            </div>
+            {podeExcluirCadastro && (
+              <button
+                type="button"
+                onClick={() => { setVerLixeira(v => !v); setCurrentPage(1); }}
+                aria-pressed={verLixeira}
+                data-testid="toggle-lixeira"
+                className={`h-10 px-4 rounded-xl border-2 text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 ${verLixeira ? 'border-primary bg-primary/10 text-primary' : 'border-neutral-100 text-neutral-500 hover:bg-white'}`}
+              >
+                {verLixeira ? <ArrowLeft className="w-4 h-4" /> : <Archive className="w-4 h-4" />}
+                {verLixeira ? 'Ver ativos' : 'Lixeira'}
+                {!verLixeira && totalNaLixeira > 0 && <span className="rounded-full bg-neutral-900 text-white px-2 py-0.5 text-[9px]">{totalNaLixeira}</span>}
+              </button>
+            )}
           </div>
         </div>
 
+        {verLixeira ? (
+          <div data-testid="tabela-lixeira" className="overflow-x-auto">
+            <div className="px-8 py-5 bg-neutral-50 border-b border-neutral-100">
+              <h2 className="text-sm font-black uppercase tracking-widest text-neutral-900">Registros na lixeira</h2>
+              <p className="text-xs font-medium text-neutral-500 mt-2">Saíram da lista, mas o histórico vinculado foi preservado. Você pode restaurar ou apagar de fato o que não tem movimentação.</p>
+            </div>
+            <table className="w-full text-left border-collapse">
+              <thead><tr className="bg-neutral-50 text-neutral-400 border-b border-neutral-100 text-[9px] font-black uppercase tracking-widest"><th className="py-4 px-8">Registro</th><th className="py-4 px-8">Detalhe</th><th className="py-4 px-8 text-right">Ações</th></tr></thead>
+              <tbody className="text-[11px] font-bold">
+                {paginatedData.length === 0 ? <tr><td colSpan={3} className="py-20 text-center opacity-40 uppercase tracking-widest">Lixeira vazia</td></tr> :
+                (paginatedData as any[]).map(item => (
+                  <tr key={item.id} className="border-b border-neutral-50 hover:bg-neutral-50/50 transition-all">
+                    <td className="py-4 px-8 font-black uppercase tracking-tighter text-neutral-900">{item.nome_banco || item.nome}</td>
+                    <td className="py-4 px-8 text-neutral-500">{detalheDoRegistro(item)}</td>
+                    <td className="py-4 px-8 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => restaurarRegistro(item)}
+                          aria-label={`Restaurar ${item.nome_banco || item.nome}`}
+                          data-testid={`restaurar-${item.id}`}
+                          className="p-2 hover:bg-emerald-50 text-neutral-400 hover:text-bank-truth-green rounded-xl transition-all"
+                        ><ArchiveRestore className="w-4 h-4" /></button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteConfirm({ id: item.id, type: tipoAtual, name: item.nome_banco || item.nome, definitivo: true })}
+                          aria-label={`Excluir definitivamente ${item.nome_banco || item.nome}`}
+                          data-testid={`excluir-definitivo-${item.id}`}
+                          className="p-2 hover:bg-red-50 text-neutral-300 hover:text-alert-red rounded-xl transition-all"
+                        ><Trash2 className="w-4 h-4" /></button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <>
         {isMaster && activeSubTab === 'contas' && (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -439,8 +534,8 @@ export default function Cadastros() {
                     <td className="py-4 px-8 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => openEditAccount(c)} data-testid={`editar-conta-${c.id}`} className="p-2 hover:bg-neutral-100 text-neutral-400 hover:text-neutral-900 rounded-xl transition-all"><Edit2 className="w-4 h-4" /></button>
-                        {hasRole(['master']) && (
-                          <button onClick={() => setDeleteConfirm({ id: c.id, type: 'conta', name: c.nome_banco || c.nome })} className="p-2 hover:bg-red-50 text-neutral-300 hover:text-alert-red rounded-xl transition-all"><Trash2 className="w-4 h-4" /></button>
+                        {podeExcluirCadastro && (
+                          <button onClick={() => setDeleteConfirm({ id: c.id, type: 'conta', name: c.nome_banco || c.nome })} aria-label={`Mover ${c.nome_banco || c.nome} para a lixeira`} className="p-2 hover:bg-red-50 text-neutral-300 hover:text-alert-red rounded-xl transition-all"><Trash2 className="w-4 h-4" /></button>
                         )}
                       </div>
                     </td>
@@ -464,8 +559,8 @@ export default function Cadastros() {
                     <td className="py-4 px-8 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => openEditCC(cc)} className="p-2 hover:bg-neutral-100 text-neutral-400 hover:text-neutral-900 rounded-xl transition-all"><Edit2 className="w-4 h-4" /></button>
-                        {hasRole(['master']) && (
-                          <button onClick={() => setDeleteConfirm({ id: cc.id, type: 'cc', name: cc.nome })} className="p-2 hover:bg-red-50 text-neutral-300 hover:text-alert-red rounded-xl transition-all"><Trash2 className="w-4 h-4" /></button>
+                        {podeExcluirCadastro && (
+                          <button onClick={() => setDeleteConfirm({ id: cc.id, type: 'cc', name: cc.nome })} aria-label={`Mover ${cc.nome} para a lixeira`} className="p-2 hover:bg-red-50 text-neutral-300 hover:text-alert-red rounded-xl transition-all"><Trash2 className="w-4 h-4" /></button>
                         )}
                       </div>
                     </td>
@@ -489,8 +584,8 @@ export default function Cadastros() {
                     <td className="py-4 px-8 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => openEditCat(cat)} className="p-2 hover:bg-neutral-100 text-neutral-400 hover:text-neutral-900 rounded-xl transition-all"><Edit2 className="w-4 h-4" /></button>
-                        {hasRole(['master']) && (
-                          <button onClick={() => setDeleteConfirm({ id: cat.id, type: 'categoria', name: cat.nome })} className="p-2 hover:bg-red-50 text-neutral-300 hover:text-alert-red rounded-xl transition-all"><Trash2 className="w-4 h-4" /></button>
+                        {podeExcluirCadastro && (
+                          <button onClick={() => setDeleteConfirm({ id: cat.id, type: 'categoria', name: cat.nome })} aria-label={`Mover ${cat.nome} para a lixeira`} className="p-2 hover:bg-red-50 text-neutral-300 hover:text-alert-red rounded-xl transition-all"><Trash2 className="w-4 h-4" /></button>
                         )}
                       </div>
                     </td>
@@ -518,8 +613,8 @@ export default function Cadastros() {
                     <td className="py-4 px-8 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => openEditAjuste(aj)} className="p-2 hover:bg-neutral-100 text-neutral-400 hover:text-neutral-900 rounded-xl transition-all"><Edit2 className="w-4 h-4" /></button>
-                        {hasRole(['master']) && (
-                          <button onClick={() => setDeleteConfirm({ id: aj.id, type: 'ajuste', name: aj.nome })} className="p-2 hover:bg-red-50 text-neutral-300 hover:text-alert-red rounded-xl transition-all"><Trash2 className="w-4 h-4" /></button>
+                        {podeExcluirCadastro && (
+                          <button onClick={() => setDeleteConfirm({ id: aj.id, type: 'ajuste', name: aj.nome })} aria-label={`Mover ${aj.nome} para a lixeira`} className="p-2 hover:bg-red-50 text-neutral-300 hover:text-alert-red rounded-xl transition-all"><Trash2 className="w-4 h-4" /></button>
                         )}
                       </div>
                     </td>
@@ -528,6 +623,8 @@ export default function Cadastros() {
               </tbody>
             </table>
           </div>
+        )}
+          </>
         )}
 
         {/* Pagination bar */}
@@ -854,14 +951,16 @@ export default function Cadastros() {
                 <AlertTriangle className="w-10 h-10" />
               </div>
               <div>
-                <h2 className="text-xl font-black uppercase tracking-tighter text-neutral-900 mb-2">Excluir {deleteConfirm.name}?</h2>
+                <h2 className="text-xl font-black uppercase tracking-tighter text-neutral-900 mb-2">{deleteConfirm.definitivo ? 'Excluir definitivamente' : 'Excluir'} {deleteConfirm.name}?</h2>
                 <p className="text-sm font-bold text-neutral-500 leading-relaxed">
-                  Por segurança e integridade fiscal, o sistema não apaga o registro do banco de dados, apenas o move para a lixeira (Inativo). Confirma esta ação?
+                  {deleteConfirm.definitivo
+                    ? 'Esta ação apaga o registro do banco de dados e não pode ser desfeita. Só é possível apagar de fato cadastros sem movimentação vinculada.'
+                    : 'O registro sai da lista e vai para a Lixeira, mantendo o histórico vinculado intacto. Você pode restaurá-lo depois. Confirma esta ação?'}
                 </p>
               </div>
               <div className="flex items-center gap-3 pt-4">
                 <button onClick={() => setDeleteConfirm(null)} className="flex-1 h-14 rounded-xl border-2 border-neutral-100 text-[11px] font-black uppercase tracking-widest text-neutral-500 hover:bg-neutral-50 transition-all">Cancelar</button>
-                <button onClick={confirmDelete} className="flex-1 h-14 rounded-xl bg-alert-red text-[11px] font-black uppercase tracking-widest text-white hover:opacity-90 transition-all shadow-lg shadow-alert-red/20">Sim, Inativar</button>
+                <button onClick={confirmDelete} data-testid="confirmar-exclusao" className="flex-1 h-14 rounded-xl bg-alert-red text-[11px] font-black uppercase tracking-widest text-white hover:opacity-90 transition-all shadow-lg shadow-alert-red/20">{deleteConfirm.definitivo ? 'Sim, excluir de fato' : 'Sim, mover para a lixeira'}</button>
               </div>
             </motion.div>
           </div>

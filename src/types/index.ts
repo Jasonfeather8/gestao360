@@ -51,7 +51,7 @@ export interface CategoriaAjuste {
   id: string;
   nome: string;
   tipo: 'desconto' | 'acrescimo' | 'avr';
-  status: 'ativo' | 'inativo';
+  status: 'ativo' | 'inativo' | 'excluido';
 }
 
 export interface ContaBancaria {

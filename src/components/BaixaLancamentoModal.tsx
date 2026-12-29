@@ -32,6 +32,7 @@ import { podeUsarBPI, podeVerSaldos } from '../config/permissions';
 import MoneyInput from './MoneyInput';
 import { calculateAdjustmentAmount } from '../utils/adjustments';
 import { descricaoLimiteSaldoNegativo, excedeSaldoDaConta } from '../utils/saldoConta';
+import { estaAtivo } from '../utils/statusCadastro';
 import { supabase } from '@/integrations/supabase/client';
 import { mensagemErroNomeDuplicado, podeSalvarNome } from '../utils/validacaoNomes';
 import ModaisConfirmacaoBaixa from './Baixa/ModaisConfirmacaoBaixa';
@@ -298,9 +299,9 @@ export default function BaixaLancamentoModal() {
   const isOverpaid = !isAVR && valorDigitado > saldoDisponivel + 0.005;
   
   // Adjustment Reasons Logic
-  const discReasons = (categoriasAjuste || []).filter(c => c.tipo === 'desconto');
-  const incrReasons = (categoriasAjuste || []).filter(c => c.tipo === 'acrescimo');
-  const avrReasons = (categoriasAjuste || []).filter(c => c.tipo === 'avr');
+  const discReasons = (categoriasAjuste || []).filter(c => c.tipo === 'desconto' && estaAtivo(c));
+  const incrReasons = (categoriasAjuste || []).filter(c => c.tipo === 'acrescimo' && estaAtivo(c));
+  const avrReasons = (categoriasAjuste || []).filter(c => c.tipo === 'avr' && estaAtivo(c));
 
   const isDescontoReasonRequired = calculatedDesconto > 0;
   const isAcrescimoReasonRequired = calculatedAcrescimo > 0;

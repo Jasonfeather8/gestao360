@@ -28,6 +28,7 @@ import ModaisCadastroRapido from './NovoLancamento/ModaisCadastroRapido';
 import ToastsPortal from './NovoLancamento/ToastsPortal';
 import { PrintDocumentSelector } from './printing/PrintDocumentSelector';
 import type { PrintableDocumentData } from './printing/types';
+import { estaAtivo } from '../utils/statusCadastro';
 
 import { supabase } from '@/integrations/supabase/client';
 import { calculateAdjustmentAmount } from '../utils/adjustments';
@@ -1181,7 +1182,7 @@ export default function NovoLancamentoDrawer() {
                           }`}
                         >
                           <option value="">Selecione o motivo...</option>
-                          {categoriasAjuste.filter((c: any) => c.tipo === 'desconto' && c.status !== 'inativo').map((r: any) => (
+                          {categoriasAjuste.filter((c: any) => c.tipo === 'desconto' && estaAtivo(c)).map((r: any) => (
                             <option key={r.id} value={r.id}>{r.nome}</option>
                           ))}
                         </select>
@@ -1223,7 +1224,7 @@ export default function NovoLancamentoDrawer() {
                           }`}
                         >
                           <option value="">Selecione o motivo...</option>
-                          {categoriasAjuste.filter((c: any) => c.tipo === 'acrescimo' && c.status !== 'inativo').map((r: any) => (
+                          {categoriasAjuste.filter((c: any) => c.tipo === 'acrescimo' && estaAtivo(c)).map((r: any) => (
                             <option key={r.id} value={r.id}>{r.nome}</option>
                           ))}
                         </select>
@@ -1507,7 +1508,7 @@ export default function NovoLancamentoDrawer() {
                             </div>
                             <select data-testid="avr-motivo" value={avrReasonId} onChange={(e) => setAvrReasonId(e.target.value)} className="w-full h-10 bg-white border-2 border-primary/10 rounded-xl px-3 text-[10px] font-bold outline-none focus:border-primary">
                               <option value="">Selecione o motivo...</option>
-                              {(categoriasAjuste as any[]).filter(reason => reason.tipo === 'avr' && reason.status !== 'inativo').map(reason => <option key={reason.id} value={reason.id}>{reason.nome}</option>)}
+                              {(categoriasAjuste as any[]).filter(reason => reason.tipo === 'avr' && estaAtivo(reason)).map(reason => <option key={reason.id} value={reason.id}>{reason.nome}</option>)}
                             </select>
                           </div>
                           <div className="space-y-2">

@@ -25,13 +25,41 @@ export const categoriasService = {
     return data as CategoriaFinanceira;
   },
 
+  // A exclusão é sempre lógica: o registro vai para a lixeira (status 'excluido')
+  // e pode ser restaurado ou apagado de fato depois, pela lixeira da tela.
   delete: async (id: string): Promise<boolean> => {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('categorias_financeiras')
       .update({ status: 'excluido' })
-      .eq('id', id);
-    
+      .eq('id', id)
+      .select('id');
+
     if (error) throw error;
+    if (!data?.length) throw new Error('Nenhum registro foi alterado. Confirme se você tem permissão para mover o registro para a lixeira.');
+    return true;
+  },
+
+  restaurar: async (id: string): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from('categorias_financeiras')
+      .update({ status: 'ativo' })
+      .eq('id', id)
+      .select('id');
+
+    if (error) throw error;
+    if (!data?.length) throw new Error('Nenhum registro foi alterado. Confirme se você tem permissão para restaurar o registro.');
+    return true;
+  },
+
+  excluirDefinitivo: async (id: string): Promise<boolean> => {
+    const { data, error } = await supabase
+      .from('categorias_financeiras')
+      .delete()
+      .eq('id', id)
+      .select('id');
+
+    if (error) throw error;
+    if (!data?.length) throw new Error('Nenhum registro foi apagado. Confirme se você tem permissão para excluir o registro.');
     return true;
   },
 
