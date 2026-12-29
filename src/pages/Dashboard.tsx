@@ -129,7 +129,7 @@ export default function Dashboard() {
   const operadorFim = operadorMes
     ? `${operadorMes}-${String(new Date(Number(operadorMes.slice(0, 4)), Number(operadorMes.slice(5, 7)), 0).getDate()).padStart(2, '0')}`
     : null;
-  const { data: movimentacao, isLoading: loadingMovimentacao, isFetching: fetchingMovimentacao } = useDashboardMovimentacaoOperadores(operadorInicio, operadorFim, operadorSelecionadoId, currentTab === 'operators');
+  const { data: movimentacao, isLoading: loadingMovimentacao, isFetching: fetchingMovimentacao } = useDashboardMovimentacaoOperadores(operadorInicio, operadorFim, operadorSelecionadoId, paginaMovimentacao, tamanhoPaginaMovimentacao, currentTab === 'operators');
   const operadoresMovimentacao = movimentacao?.operadores ?? [];
   const resumoOperador = movimentacao?.resumo ?? null;
   const itensOperador = movimentacao?.itens ?? [];
@@ -142,13 +142,11 @@ export default function Dashboard() {
   const operadorSelecionado = operadoresMovimentacao.find(operador => operador.id === operadorAtivoId) ?? null;
   const resultadoOperador = resumoOperador ? resumoOperador.entradas_valor - resumoOperador.saidas_valor : 0;
 
-  // Corte da listagem de movimentações em páginas. A RPC devolve todos os itens do operador,
-  // então a paginação é feita no cliente. A página exibida é sempre limitada ao total existente.
-  const totalMovimentacoes = itensOperador.length;
+  // A RPC já devolve apenas a página pedida; o total vem no próprio payload e só define a
+  // navegação. A página exibida é sempre limitada ao total existente.
+  const totalMovimentacoes = movimentacao?.total_itens ?? 0;
   const totalPaginasMovimentacao = Math.max(Math.ceil(totalMovimentacoes / tamanhoPaginaMovimentacao), 1);
   const paginaAtualMovimentacao = Math.min(paginaMovimentacao, totalPaginasMovimentacao);
-  const inicioPaginaMovimentacao = (paginaAtualMovimentacao - 1) * tamanhoPaginaMovimentacao;
-  const itensOperadorPaginados = itensOperador.slice(inicioPaginaMovimentacao, inicioPaginaMovimentacao + tamanhoPaginaMovimentacao);
   // A janela de botões acompanha a página atual, mantendo-a sempre visível (5 botões no máximo).
   const janelaPaginasMovimentacao = Math.min(Math.max(paginaAtualMovimentacao - 2, 1), Math.max(totalPaginasMovimentacao - 4, 1));
   const paginasVisiveisMovimentacao = Array.from({ length: Math.min(5, totalPaginasMovimentacao) }, (_, index) => janelaPaginasMovimentacao + index);
@@ -874,7 +872,13 @@ export default function Dashboard() {
                         key={operador.id}
                         data-testid="dashboard-operator-card"
                         aria-pressed={ativo}
-                        onClick={() => { setOperadorSelecionadoId(operador.id); setPaginaMovimentacao(1); }}
+                        onClick={() => {
+                          // Só troca a seleção quando o cartão clicado não é o já ativo: o estado
+                          // começa nulo e a RPC assume o primeiro operador, então reafirmar o
+                          // operador ativo dispararia uma segunda consulta idêntica.
+                          if (operador.id !== operadorAtivoId) setOperadorSelecionadoId(operador.id);
+                          setPaginaMovimentacao(1);
+                        }}
                         className={`flex-shrink-0 w-64 bg-white dark:bg-surface p-4 border rounded-lg flex flex-col text-left transition-all ${
                           ativo ? 'border-primary ring-2 ring-primary/20 shadow-md scale-[1.02]' : 'border-surface-border hover:border-primary shadow-sm'
                         }`}
@@ -979,7 +983,7 @@ export default function Dashboard() {
                           <tr><td colSpan={6} className="py-8 text-center text-secondary">Carregando...</td></tr>
                         ) : itensOperador.length === 0 ? (
                           <tr><td colSpan={6} className="py-8 text-center text-secondary">Nenhuma movimentação deste operador no período.</td></tr>
-                        ) : itensOperadorPaginados.map((item, index) => (
+                        ) : itensOperador.map((item, index) => (
                           <tr key={`${item.lancamento_id ?? 'sem-titulo'}-${item.categoria}-${index}`} data-testid="dashboard-operator-movement" className="border-b border-neutral-50 hover:bg-neutral-50">
                             <td className="py-3 px-4 font-mono text-secondary whitespace-nowrap">
                               {new Date(item.data_hora).toLocaleDateString('pt-BR')} {new Date(item.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
@@ -1006,7 +1010,7 @@ export default function Dashboard() {
                   {totalMovimentacoes > 0 && (
                     <div className="mt-4 flex flex-col gap-4 border-t border-surface-border pt-4 md:flex-row md:items-center md:justify-between">
                       <span className="text-[9px] font-bold uppercase tracking-widest text-secondary">
-                        Exibindo {itensOperadorPaginados.length} de {totalMovimentacoes} registros
+                        Exibindo {itensOperador.length} de {totalMovimentacoes} registros
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
                         <button

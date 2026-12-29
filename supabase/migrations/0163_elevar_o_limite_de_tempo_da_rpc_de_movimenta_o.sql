@@ -1,0 +1,1 @@
+ALTER FUNCTION public.get_movimentacao_operadores(date, date, uuid, integer, integer) SET statement_timeout = '60s';

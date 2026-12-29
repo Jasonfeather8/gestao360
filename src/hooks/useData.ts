@@ -624,23 +624,34 @@ export function useDashboardPerformance(inicio?: string | null, fim?: string | n
 
 // Movimentação por operador (aba exclusiva do Master no Dashboard). A RPC valida o
 // perfil no banco; o `enabled` evita a chamada — e o erro — para os demais perfis e
-// mantém a consulta parada enquanto a aba não é aberta.
-export function useDashboardMovimentacaoOperadores(inicio?: string | null, fim?: string | null, operadorId?: string | null, habilitado = true) {
+// mantém a consulta parada enquanto a aba não é aberta. A listagem é paginada no
+// servidor: a RPC devolve só a página pedida mais o total, em vez de milhares de itens.
+export function useDashboardMovimentacaoOperadores(
+  inicio?: string | null,
+  fim?: string | null,
+  operadorId?: string | null,
+  pagina = 1,
+  tamanhoPagina = 50,
+  habilitado = true,
+) {
   const { user, role } = useAuth();
+  const offset = Math.max(pagina - 1, 0) * tamanhoPagina;
 
   return useQuery({
-    queryKey: ['dashboardMovimentacaoOperadores', user?.id, inicio ?? null, fim ?? null, operadorId ?? null],
+    queryKey: ['dashboardMovimentacaoOperadores', user?.id, inicio ?? null, fim ?? null, operadorId ?? null, pagina, tamanhoPagina],
     queryFn: async (): Promise<MovimentacaoOperadores> => {
       const { data, error } = await supabase.rpc('get_movimentacao_operadores', {
         p_inicio: inicio ?? null,
         p_fim: fim ?? null,
         p_operador_id: operadorId ?? null,
+        p_limite: tamanhoPagina,
+        p_offset: offset,
       });
       if (error) throw error;
       return data as MovimentacaoOperadores;
     },
     enabled: !!user?.id && role === 'master' && habilitado,
-    staleTime: 30_000,
+    staleTime: 60_000,
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
   });

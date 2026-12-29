@@ -541,6 +541,7 @@ export interface MovimentacaoOperadores {
   operadores: MovimentacaoOperadorPerfil[];
   resumo: MovimentacaoOperadorResumo | null;
   itens: MovimentacaoOperadorItem[];
+  total_itens: number;
 }
 
 export type MigracaoCampo =

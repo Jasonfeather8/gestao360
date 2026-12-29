@@ -1,0 +1,1 @@
+DROP FUNCTION IF EXISTS public.get_movimentacao_operadores(date, date, uuid);
