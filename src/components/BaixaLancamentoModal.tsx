@@ -149,7 +149,7 @@ export default function BaixaLancamentoModal() {
 
   // Quick add states
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
-  const [quickAddType, setQuickAddType] = useState<'desconto' | 'acrescimo'>('desconto');
+  const [quickAddType, setQuickAddType] = useState<'desconto' | 'acrescimo' | 'avr'>('desconto');
   const [quickAddName, setQuickAddName] = useState('');
 
   const lancamento = selectedLancamento || lancamentos.find(l => l.id === selectedLancamentoIdForModal);

@@ -819,7 +819,7 @@ export default function NovoLancamentoDrawer() {
   const [quickCCName, setQuickCCName] = useState('');
   const [quickAccountName, setQuickAccountName] = useState('');
   const [quickAccountSaldo, setQuickAccountSaldo] = useState('0,00');
-  const [quickAddReasonType, setQuickAddReasonType] = useState<'desconto' | 'acrescimo'>('desconto');
+  const [quickAddReasonType, setQuickAddReasonType] = useState<'desconto' | 'acrescimo' | 'avr'>('desconto');
   const [quickReasonName, setQuickReasonName] = useState('');
 
   const handleQuickCatSubmit = async (e: React.FormEvent) => {
@@ -873,6 +873,8 @@ export default function NovoLancamentoDrawer() {
       const result = await createCategoriaAjuste({ nome: quickReasonName, tipo: quickAddReasonType });
       if (quickAddReasonType === 'desconto') {
         setLancamentoFormDraft({ motivo_desconto_id: (result as any).id });
+      } else if (quickAddReasonType === 'avr') {
+        setAvrReasonId((result as any).id);
       } else {
         setLancamentoFormDraft({ motivo_acrescimo_id: (result as any).id });
       }
@@ -1499,7 +1501,10 @@ export default function NovoLancamentoDrawer() {
                       <>
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-2">
-                            <label className="text-[9px] font-black uppercase text-primary tracking-widest">Motivo do AVR *</label>
+                            <div className="flex justify-between items-center">
+                              <label className="text-[9px] font-black uppercase text-primary tracking-widest">Motivo do AVR *</label>
+                              <button type="button" onClick={() => { setQuickAddReasonType('avr'); setIsQuickReasonOpen(true); }} className="text-[8px] font-black uppercase text-primary hover:underline flex items-center gap-1"><Plus className="w-2.5 h-2.5" /> Novo</button>
+                            </div>
                             <select data-testid="avr-motivo" value={avrReasonId} onChange={(e) => setAvrReasonId(e.target.value)} className="w-full h-10 bg-white border-2 border-primary/10 rounded-xl px-3 text-[10px] font-bold outline-none focus:border-primary">
                               <option value="">Selecione o motivo...</option>
                               {(categoriasAjuste as any[]).filter(reason => reason.tipo === 'avr' && reason.status !== 'inativo').map(reason => <option key={reason.id} value={reason.id}>{reason.nome}</option>)}

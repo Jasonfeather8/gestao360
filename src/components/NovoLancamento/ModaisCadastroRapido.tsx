@@ -23,7 +23,7 @@ interface ModaisCadastroRapidoProps {
   setQuickAccountSaldo: (value: string) => void;
   quickReasonName: string;
   setQuickReasonName: (value: string) => void;
-  quickAddReasonType: 'desconto' | 'acrescimo';
+  quickAddReasonType: 'desconto' | 'acrescimo' | 'avr';
   onSubmitQuickCat: (e: React.FormEvent) => void;
   onSubmitQuickCC: (e: React.FormEvent) => void;
   onSubmitQuickAccount: (e: React.FormEvent) => void;
@@ -93,7 +93,7 @@ export default function ModaisCadastroRapido({
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsQuickReasonOpen(false)} className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
             <motion.form initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} onSubmit={onSubmitQuickReason} className="bg-white w-full max-w-[360px] rounded-3xl shadow-2xl relative z-10 overflow-hidden">
               <header className="px-6 py-4 border-b border-neutral-100 flex justify-between items-center">
-                <h4 className="text-[10px] font-black uppercase tracking-widest text-neutral-900">Novo Motivo de {quickAddReasonType === 'desconto' ? 'Desconto' : 'Acréscimo'}</h4>
+                <h4 className="text-[10px] font-black uppercase tracking-widest text-neutral-900">Novo Motivo de {quickAddReasonType === 'desconto' ? 'Desconto' : quickAddReasonType === 'acrescimo' ? 'Acréscimo' : 'AVR'}</h4>
                 <button type="button" onClick={() => setIsQuickReasonOpen(false)}><X className="w-4 h-4 text-neutral-400" /></button>
               </header>
               <div className="p-6">

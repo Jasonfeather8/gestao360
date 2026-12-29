@@ -103,7 +103,7 @@ export default function Cadastros() {
   const [catName, setCatName] = useState('');
   const [catType, setCatType] = useState<'entrada' | 'saida'>('entrada');
   const [ajusteName, setAjusteName] = useState('');
-  const [ajusteType, setAjusteType] = useState<'desconto' | 'acrescimo'>('desconto');
+  const [ajusteType, setAjusteType] = useState<'desconto' | 'acrescimo' | 'avr'>('desconto');
 
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -511,7 +511,7 @@ export default function Cadastros() {
                   <tr key={aj.id} className="border-b border-neutral-50 hover:bg-neutral-50/50 transition-all">
                     <td className="py-4 px-8 font-black uppercase tracking-tighter text-neutral-900">{aj.nome}</td>
                     <td className="py-4 px-8 text-center">
-                      <span className={`rounded-lg px-3 py-1.5 uppercase font-black text-[9px] tracking-widest ${aj.tipo === 'desconto' ? 'bg-emerald-50 text-bank-truth-green' : 'bg-red-50 text-alert-red'}`}>
+                      <span className={`rounded-lg px-3 py-1.5 uppercase font-black text-[9px] tracking-widest ${aj.tipo === 'desconto' ? 'bg-emerald-50 text-bank-truth-green' : aj.tipo === 'avr' ? 'bg-primary/10 text-primary' : 'bg-red-50 text-alert-red'}`}>
                         {aj.tipo}
                       </span>
                     </td>
@@ -831,7 +831,7 @@ export default function Cadastros() {
               <header className="px-8 py-6 border-b border-neutral-50 flex justify-between items-center bg-neutral-50/50"><h2 className="text-sm font-black uppercase tracking-widest text-neutral-900">{editingAjuste ? 'Editar Motivo' : 'Novo Motivo de Ajuste'}</h2><button type="button" onClick={() => setIsNewAjusteOpen(false)} className="p-2 hover:bg-neutral-200 rounded-xl transition-colors"><X className="w-6 h-6" /></button></header>
               <div className="p-10 space-y-6">
                 <div className="space-y-2"><label className="text-[10px] font-black uppercase text-neutral-400 tracking-widest">Nome do Motivo</label><input type="text" required value={ajusteName} onChange={(e) => setAjusteName(e.target.value)} className="w-full h-12 bg-neutral-50 border-2 border-neutral-100 rounded-2xl px-5 text-xs font-black focus:border-primary outline-none" placeholder="Ex: Pagamento Antecipado" /></div>
-                <div className="space-y-2"><label className="text-[10px] font-black uppercase text-neutral-400 tracking-widest">Tipo de Ajuste</label><select value={ajusteType} onChange={(e) => setAjusteType(e.target.value as any)} className="w-full h-12 bg-neutral-50 border-2 border-neutral-100 rounded-2xl px-5 text-xs font-black outline-none cursor-pointer appearance-none"><option value="desconto">Desconto</option><option value="acrescimo">Acréscimo / Juros</option></select></div>
+                <div className="space-y-2"><label className="text-[10px] font-black uppercase text-neutral-400 tracking-widest">Tipo de Ajuste</label><select value={ajusteType} onChange={(e) => setAjusteType(e.target.value as any)} className="w-full h-12 bg-neutral-50 border-2 border-neutral-100 rounded-2xl px-5 text-xs font-black outline-none cursor-pointer appearance-none"><option value="desconto">Desconto</option><option value="acrescimo">Acréscimo / Juros</option><option value="avr">AVR — Ajuste de Valor Real</option></select></div>
               </div>
               <footer className="px-10 py-8 border-t border-neutral-50 bg-neutral-50/50 flex justify-end gap-3">
                 <button type="button" onClick={() => setIsNewAjusteOpen(false)} className="px-6 py-2 font-black text-[10px] uppercase tracking-widest text-neutral-500">Cancelar</button>

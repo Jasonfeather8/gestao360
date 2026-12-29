@@ -50,7 +50,7 @@ export interface CategoriaFinanceira {
 export interface CategoriaAjuste {
   id: string;
   nome: string;
-  tipo: 'desconto' | 'acrescimo';
+  tipo: 'desconto' | 'acrescimo' | 'avr';
   status: 'ativo' | 'inativo';
 }
 

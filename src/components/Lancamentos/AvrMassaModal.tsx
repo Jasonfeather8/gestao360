@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { Plus } from 'lucide-react';
 import { useCategoriasAjuste, useCategorias, useCentrosCusto, useEntidades, useContas } from '../../hooks/useData';
+import { mensagemErroNomeDuplicado, podeSalvarNome } from '../../utils/validacaoNomes';
 
 interface AvrMassaModalProps {
   isOpen: boolean;
@@ -45,7 +47,7 @@ const classeSelect = 'h-10 w-full bg-white border-2 border-primary/10 rounded-xl
 const classeLabel = 'text-[9px] font-black uppercase text-primary tracking-widest';
 
 export default function AvrMassaModal({ isOpen, lancamentoIds, aplicar, onClose, onAplicado }: AvrMassaModalProps) {
-  const { categoriasAjuste = [] } = useCategoriasAjuste();
+  const { categoriasAjuste = [], createCategoriaAjuste } = useCategoriasAjuste();
   const { data: categorias = [] } = useCategorias();
   const { data: centrosCusto = [] } = useCentrosCusto();
   const { data: entidades = [] } = useEntidades();
@@ -53,6 +55,8 @@ export default function AvrMassaModal({ isOpen, lancamentoIds, aplicar, onClose,
   const [motivoId, setMotivoId] = useState('');
   const [form, setForm] = useState<AvrMassaForm>(formularioVazio);
   const [erro, setErro] = useState('');
+  const [isNovoMotivoOpen, setIsNovoMotivoOpen] = useState(false);
+  const [novoMotivoNome, setNovoMotivoNome] = useState('');
   const [aplicando, setAplicando] = useState(false);
   const [resultado, setResultado] = useState<AvrMassaResultado | null>(null);
 
@@ -88,6 +92,20 @@ export default function AvrMassaModal({ isOpen, lancamentoIds, aplicar, onClose,
       categoria_id: tipo && categoriaSelecionada && categoriaSelecionada.tipo !== tipo ? '' : atual.categoria_id,
     }));
     setErro('');
+  };
+
+  const salvarNovoMotivo = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!podeSalvarNome(novoMotivoNome, categoriasAjuste, { nomeDe: (motivo) => motivo.nome, rotulo: 'motivo de ajuste' })) return;
+    try {
+      const result = await createCategoriaAjuste({ nome: novoMotivoNome, tipo: 'avr' });
+      setMotivoId(result.id);
+      setIsNovoMotivoOpen(false);
+      setNovoMotivoNome('');
+      setErro('');
+    } catch (error) {
+      setErro(mensagemErroNomeDuplicado(error) ?? (error instanceof Error ? error.message : 'Erro ao criar motivo de ajuste.'));
+    }
   };
 
   const aplicarAvr = async () => {
@@ -170,13 +188,16 @@ export default function AvrMassaModal({ isOpen, lancamentoIds, aplicar, onClose,
           ) : (
             <div className="space-y-5 rounded-xl border-2 border-primary/10 bg-white p-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="space-y-2">
-                  <span className={classeLabel}>Motivo do AVR *</span>
-                  <select data-testid="avr-massa-motivo" value={motivoId} onChange={event => { setMotivoId(event.target.value); setErro(''); }} disabled={aplicando} className={classeSelect}>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="avr-massa-motivo-select" className={classeLabel}>Motivo do AVR *</label>
+                    <button type="button" onClick={() => { setNovoMotivoNome(''); setErro(''); setIsNovoMotivoOpen(true); }} disabled={aplicando} className="flex items-center gap-1 text-[8px] font-black uppercase text-primary hover:underline disabled:opacity-50"><Plus className="h-2.5 w-2.5" /> Novo</button>
+                  </div>
+                  <select id="avr-massa-motivo-select" data-testid="avr-massa-motivo" value={motivoId} onChange={event => { setMotivoId(event.target.value); setErro(''); }} disabled={aplicando} className={classeSelect}>
                     <option value="">Selecione o motivo...</option>
                     {motivosAtivos.map(motivo => <option key={motivo.id} value={motivo.id}>{motivo.nome}</option>)}
                   </select>
-                </label>
+                </div>
                 <label className="space-y-2">
                   <span className={classeLabel}>Tipo</span>
                   <select data-testid="avr-massa-tipo" value={form.tipo} onChange={event => atualizarTipo(event.target.value)} disabled={aplicando} className={classeSelect}>
@@ -250,6 +271,24 @@ export default function AvrMassaModal({ isOpen, lancamentoIds, aplicar, onClose,
           )}
         </div>
       </div>
+      {isNovoMotivoOpen && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4" onClick={() => setIsNovoMotivoOpen(false)}>
+          <form role="dialog" aria-modal="true" onSubmit={salvarNovoMotivo} onClick={event => event.stopPropagation()} className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <header className="border-b border-primary/10 px-6 py-4">
+              <h3 className="text-xs font-black uppercase tracking-widest text-primary">Novo Motivo de AVR</h3>
+            </header>
+            <div className="space-y-2 p-6">
+              <label htmlFor="avr-massa-novo-motivo" className={classeLabel}>Nome do Motivo</label>
+              <input id="avr-massa-novo-motivo" type="text" required autoFocus value={novoMotivoNome} onChange={event => { setNovoMotivoNome(event.target.value); setErro(''); }} className="h-11 w-full rounded-xl border-2 border-primary/10 bg-white px-3 text-xs font-bold outline-none focus:border-primary" />
+              {erro && <p role="alert" className="text-xs font-bold text-red-700">{erro}</p>}
+            </div>
+            <footer className="flex justify-end gap-2 border-t border-primary/10 bg-neutral-50 p-4">
+              <button type="button" onClick={() => setIsNovoMotivoOpen(false)} className="h-9 rounded-xl border-2 border-primary/10 bg-white px-4 text-[9px] font-black uppercase tracking-widest text-primary">Cancelar</button>
+              <button type="submit" className="h-9 rounded-xl bg-primary px-4 text-[9px] font-black uppercase tracking-widest text-white">Salvar</button>
+            </footer>
+          </form>
+        </div>
+      )}
     </div>,
     document.body,
   );
